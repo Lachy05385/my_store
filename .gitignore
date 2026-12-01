@@ -1,0 +1,47 @@
+# === Python bytecode / caché ===
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+
+# === Entornos virtuales ===
+env/
+
+.env
+
+
+# === Distribución / build ===
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+wheels/
+
+# === Django (si usas Django) ===
+*.log
+*.sqlite3
+db.sqlite3
+
+
+# === Variables sensibles ===
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+secrets.json
+
+
+
+# === Sistema operativo ===
+.DS_Store
+Thumbs.db
+
+# === Editores ===
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

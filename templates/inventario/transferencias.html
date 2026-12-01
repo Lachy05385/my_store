@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔄 Transferencias - MiPOS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/pos.css">
+    <style>
+        .container { max-width: 1300px; margin: 0 auto; padding: 30px 40px 60px; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px; }
+        .page-header h1 { color: var(--gray-900); font-size: 1.8em; }
+        .btn { padding: 12px 24px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer;
+            text-decoration: none; font-size: .95em; display: inline-flex; align-items: center; gap: 8px; transition: all .2s; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102,126,234,.4); }
+        .btn-secondary { background: var(--gray-200); color: var(--gray-800); }
+        .btn-secondary:hover { background: var(--gray-400); }
+        .btn-sm { padding: 6px 14px; font-size: .85em; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #e53e3e; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #38a169; }
+
+        .section-card { background: white; border-radius: var(--radius); padding: 25px; box-shadow: var(--shadow-sm); margin-bottom: 25px; border: 1px solid var(--gray-200); }
+        .section-card h2 { color: var(--gray-900); margin-bottom: 20px; font-size: 1.15em; }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 20px; }
+        .form-group { display: flex; flex-direction: column; gap: 8px; }
+        .form-group.full { grid-column: 1 / -1; }
+        .form-group label { font-weight: 700; color: var(--gray-900); font-size: .9em; }
+        .form-group select, .form-group input, .form-group textarea {
+            padding: 12px 16px; border: 2px solid var(--gray-200); border-radius: var(--radius-sm);
+            font-size: .95em; font-family: inherit; outline: none; transition: border-color .2s; background: white;
+        }
+        .form-group select:focus, .form-group input:focus, .form-group textarea:focus { border-color: var(--primary); }
+
+        .items-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+        .items-table th { background: var(--gray-100); padding: 10px; text-align: left; font-size: .8em;
+            text-transform: uppercase; color: var(--gray-700); font-weight: 700; }
+        .items-table td { padding: 8px; border-top: 1px solid var(--gray-100); vertical-align: middle; }
+        .items-table input, .items-table select {
+            width: 100%; padding: 8px 10px; border: 2px solid var(--gray-200); border-radius: 8px;
+            font-size: .9em; outline: none;
+        }
+        .items-table input:focus, .items-table select:focus { border-color: var(--primary); }
+
+        .table-container { background: white; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); }
+        table.list { width: 100%; border-collapse: collapse; }
+        table.list th { background: var(--gray-100); padding: 14px 16px; text-align: left; font-weight: 700;
+            color: var(--gray-700); font-size: .85em; text-transform: uppercase; letter-spacing: .5px; }
+        table.list td { padding: 14px 16px; border-top: 1px solid var(--gray-100); color: var(--gray-700); }
+        table.list tr:hover td { background: var(--gray-100); }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 10px; font-size: .75em; font-weight: 700; }
+        .badge-pending { background: #feebc8; color: #7b341e; }
+        .badge-received { background: #c6f6d5; color: #22543d; }
+        .badge-cancelled { background: #fed7d7; color: #742a2a; }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--gray-400); }
+        .loading { text-align: center; padding: 40px; color: var(--gray-500); }
+        .spinner { border: 3px solid var(--gray-200); border-top: 3px solid var(--primary); border-radius: 50%;
+            width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 10px;
+            color: white; font-weight: 600; z-index: 9999; box-shadow: var(--shadow-lg); }
+        .toast-success { background: var(--success); }
+        .toast-error { background: var(--danger); }
+        .toast-warning { background: var(--warning); }
+
+        .reporte-panel { display: none; background: white; border-radius: var(--radius); padding: 20px; margin-bottom: 20px; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); }
+        .reporte-panel h3 { margin-bottom: 15px; color: var(--gray-900); }
+        .reporte-filtros { display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 20px; }
+        .reporte-filtros .form-group { flex: 1; min-width: 150px; }
+        .reporte-acciones { display: flex; gap: 10px; }
+        .reporte-contenido { margin-top: 20px; }
+        .reporte-contenido table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+        .reporte-contenido th { background: var(--gray-100); padding: 10px; text-align: left; }
+        .reporte-contenido td { padding: 10px; border-bottom: 1px solid var(--gray-100); }
+        .reporte-contenido .resumen { display: grid; grid-template-columns: repeat(5,1fr); gap: 10px; margin-bottom: 20px; text-align: center; }
+        .reporte-contenido .resumen div { background: var(--gray-100); padding: 10px; border-radius: 8px; }
+
+        @media (max-width: 768px) {
+            .container { padding: 20px; }
+            .form-grid { grid-template-columns: 1fr; }
+            .reporte-filtros { flex-direction: column; align-items: stretch; }
+            .reporte-acciones { flex-direction: column; }
+            table.list { font-size: .85em; }
+            th, td { padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <div id="sidebar-container"></div>
+        <div class="main-content">
+            <div id="topbar-container" class="topbar"></div>
+            <div class="content">
+                <div class="container">
+                    <div class="page-header">
+                        <h1>🔄 Transferencias a Puntos de Venta</h1>
+                    </div>
+
+                    <!-- Formulario de nueva transferencia -->
+                    <div class="section-card">
+                        <h2>➕ Nueva Transferencia</h2>
+                        <form id="formTransferencia">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Producto *</label>
+                                    <select name="product_id" required id="productSelect">
+                                        <option value="">Cargando productos...</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Punto de Venta *</label>
+                                    <select name="pos_location_id" required id="posSelect">
+                                        <option value="">Cargando POS...</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Cantidad *</label>
+                                    <input name="quantity" type="number" min="1" value="1" required id="qtyInput">
+                                </div>
+                                <div class="form-group full">
+                                    <label>Notas (opcional)</label>
+                                    <textarea name="notes" rows="1" placeholder="Observaciones..."></textarea>
+                                </div>
+                            </div>
+                            <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:20px;">
+                                <button type="button" class="btn btn-secondary" onclick="resetForm()">Cancelar</button>
+                                <button type="submit" class="btn btn-primary" id="submitBtn">🚚 Crear Transferencia</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Panel de reportes (oculto por defecto) -->
+                    <div style="display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;">
+                        
+                        <button class="btn btn-secondary" onclick="toggleReporte()" id="btnToggleReporte">📊 Ver reporte de transferencias</button>
+                        <button class="btn btn-secondary" onclick="toggleReporteProductos()" id="btnToggleReporteProductos">📦 Ver reporte por producto</button>
+                    </div>
+                    
+                    <!-- Reporte de transferencias (general) -->
+                    <div id="reportePanel" class="reporte-panel">
+                        
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
+                            <h3 style="margin:0;">📅 Reporte de transferencias</h3>
+                            <div class="reporte-acciones">
+                                <button class="btn btn-primary" onclick="imprimirConducePOS()">🖨️ Conduce de mercancía (POS)</button
+                                <button class="btn btn-primary btn-sm" onclick="generarReporte()">📊 Generar</button>
+                                <button class="btn btn-secondary btn-sm" onclick="imprimirReporte()">🖨️ Imprimir</button>
+                            </div>
+                        </div>
+                        <div class="reporte-filtros">
+                            <div class="form-group">
+                                <label>Desde</label>
+                                <input type="date" id="reportStartDate">
+                            </div>
+                            <div class="form-group">
+                                <label>Hasta</label>
+                                <input type="date" id="reportEndDate">
+                            </div>
+                        </div>
+                        <div id="reporteContenido" class="reporte-contenido"></div>
+                    </div>
+
+                    <!-- Reporte por producto -->
+                    <div id="reporteProductosPanel" class="reporte-panel">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
+                            <h3 style="margin:0;">📦 Reporte por producto</h3>
+                            <div class="reporte-acciones">
+                                
+                                <button class="btn btn-primary btn-sm" onclick="generarReporteProductos()">📊 Generar</button>
+                                <button class="btn btn-secondary btn-sm" onclick="imprimirReporteProductos()">🖨️ Imprimir</button>
+                            </div>
+                        </div>
+                        <div class="reporte-filtros">
+                            <div class="form-group">
+                                <label>Desde</label>
+                                <input type="date" id="reportProdStartDate">
+                            </div>
+                            <div class="form-group">
+                                <label>Hasta</label>
+                                <input type="date" id="reportProdEndDate">
+                            </div>
+                            <div class="form-group">
+                                <label>Punto de Venta</label>
+                                <select id="reportProdPOS">
+                                    <option value="">Todos los POS</option>
+                                </select>
+                            </div>
+                            <div id="reporteProductosContenido" class="reporte-contenido"></div>
+                        </div>
+                        <div id="reporteProductosContenido" class="reporte-contenido"></div>
+                    </div>
+
+                    <!-- Historial de transferencias -->
+                    <h2 style="color:var(--gray-900); margin-bottom:15px; font-size:1.2em;">📋 Historial de Transferencias</h2>
+
+                    <div id="loading" class="loading" style="display:none;">
+                        <div class="spinner"></div>
+                        <p>Cargando...</p>
+                    </div>
+
+                    <div id="tableContainer" class="table-container" style="display:none;">
+                        <table class="list">
+                            <thead>
+                                <tr>
+                                    <th>Folio</th>
+                                    <th>Fecha envío</th>
+                                    <th>POS destino</th>
+                                    <th>Producto</th>
+                                    <th>Cantidad</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="emptyState" class="empty-state" style="display:none;">
+                        <div class="icon">🔄</div>
+                        <p>No hay transferencias registradas</p>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <script src="/static/js/sidebar.js"></script>
+    <script>
+        let posCache = [];
+        let productosCache = [];
+
+        (async () => {
+            const user = await initLayout('🔄 Transferencias', 'Enviar productos a los POS');
+            if (!user) return;
+
+            const rol = (user.role || '').trim().toUpperCase();
+            if (rol !== 'ADMIN' && rol !== 'WAREHOUSE_MANAGER') {
+                showToast('Solo administradores o gerentes de almacén', 'error');
+                setTimeout(() => window.location.href = '/panel', 1500);
+                return;
+            }
+
+            await cargarDatos();
+        })();
+
+        async function cargarDatos() {
+            try {
+                // Cargar productos con stock en almacén
+                const stock = await apiFetch('/warehouse/stock');
+                productosCache = stock.filter(s => s.quantity > 0).map(s => ({
+                    id: s.product_id,
+                    name: s.product?.name || 'Producto',
+                    sku: s.product?.sku || '',
+                    stock: s.quantity,
+                }));
+
+                // Cargar POS activos
+                posCache = await apiFetch('/pos/locations?active_only=true');
+
+                // Poblar selects
+                const prodSelect = document.getElementById('productSelect');
+                if (productosCache.length) {
+                    prodSelect.innerHTML = '<option value="">— Selecciona producto —</option>' +
+                        productosCache.map(p => `<option value="${p.id}">${escapeHtml(p.sku)} — ${escapeHtml(p.name)} (Stock: ${p.stock})</option>`).join('');
+                } else {
+                    prodSelect.innerHTML = '<option value="">No hay productos con stock</option>';
+                }
+
+                const posSelect = document.getElementById('posSelect');
+                if (posCache.length) {
+                    posSelect.innerHTML = '<option value="">— Selecciona POS —</option>' +
+                        posCache.map(p => `<option value="${p.id}">${escapeHtml(p.name)}${p.address ? ' — ' + escapeHtml(p.address) : ''}</option>`).join('');
+                } else {
+                    posSelect.innerHTML = '<option value="">No hay POS activos</option>';
+                }
+
+                // Poblar select de POS en reporte
+                const reportPosSelect = document.getElementById('reportProdPOS');
+                reportPosSelect.innerHTML = '<option value="">Todos los POS</option>' +
+                    posCache.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+
+                await cargarHistorial();
+            } catch (e) {
+                showToast('Error al cargar datos: ' + e.message, 'error');
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('formTransferencia').reset();
+            document.getElementById('qtyInput').value = 1;
+        }
+
+        document.getElementById('formTransferencia').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const btn = document.getElementById('submitBtn');
+            const productId = parseInt(form.product_id.value);
+            const posId = parseInt(form.pos_location_id.value);
+            const qty = parseInt(form.quantity.value);
+
+            if (!productId || !posId || qty <= 0) {
+                showToast('Completa todos los campos', 'error');
+                return;
+            }
+
+            const producto = productosCache.find(p => p.id === productId);
+            if (qty > producto.stock) {
+                showToast(`Stock insuficiente. Disponible: ${producto.stock}`, 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Creando...';
+
+            try {
+                await apiFetch('/warehouse/transfer', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        product_id: productId,
+                        pos_location_id: posId,
+                        quantity: qty,
+                    }),
+                });
+                showToast('Transferencia creada');
+                resetForm();
+                await cargarDatos();
+            } catch (e) {
+                showToast(e.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🚚 Crear Transferencia';
+            }
+        });
+
+        async function cargarHistorial() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('tableContainer').style.display = 'none';
+            document.getElementById('emptyState').style.display = 'none';
+
+            try {
+                const transfers = await apiFetch('/warehouse/transfers');
+                document.getElementById('loading').style.display = 'none';
+
+                if (!transfers || !transfers.length) {
+                    document.getElementById('emptyState').style.display = 'block';
+                    return;
+                }
+
+                document.getElementById('tbody').innerHTML = transfers.map(t => {
+                    const badgeClass = t.status === 'pending' ? 'badge-pending' :
+                                      t.status === 'received' ? 'badge-received' : 'badge-cancelled';
+                    return `
+                        <tr>
+                            <td><strong>#${t.id}</strong></td>
+                            <td>${new Date(t.transfer_date).toLocaleString('es-ES')}</td>
+                            <td>${escapeHtml(t.pos_location?.name || '—')}</td>
+                            <td>${escapeHtml(t.product?.name || '—')}</td>
+                            <td><strong>${formatQuantity(t.quantity)}</strong></td>
+                            <td><span class="badge ${badgeClass}">${t.status}</span></td>
+                            <td>
+                                <a href="/transferencias/${t.id}" class="btn btn-secondary btn-sm" style="padding:4px 10px;">👁️</a>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                document.getElementById('tableContainer').style.display = 'block';
+            } catch (e) {
+                document.getElementById('loading').style.display = 'none';
+                showToast('Error al cargar historial: ' + e.message, 'error');
+            }
+        }
+
+        // ========== REPORTE GENERAL ==========
+        function toggleReporte() {
+            const panel = document.getElementById('reportePanel');
+            const btn = document.getElementById('btnToggleReporte');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            btn.textContent = panel.style.display === 'none' ? '📊 Ver reporte de transferencias' : '📊 Ocultar reporte';
+        }
+
+        async function generarReporte() {
+            const start = document.getElementById('reportStartDate').value;
+            const end = document.getElementById('reportEndDate').value;
+            if (!start || !end) {
+                showToast('Selecciona un rango de fechas', 'warning');
+                return;
+            }
+
+            try {
+                const report = await apiFetch(`/warehouse/transfers/report?start_date=${start}&end_date=${end}`);
+                document.getElementById('reporteContenido').innerHTML = `
+                    <div class="resumen">
+                        <div><strong>Total</strong><br>${report.summary.total_transfers}</div>
+                        <div><strong>Unidades</strong><br>${report.summary.total_units}</div>
+                        <div><strong>Pendientes</strong><br>${report.summary.pending}</div>
+                        <div><strong>Recibidas</strong><br>${report.summary.received}</div>
+                        <div><strong>Canceladas</strong><br>${report.summary.cancelled}</div>
+                    </div>
+                    <table>
+                        <thead><tr><th>#</th><th>Fecha</th><th>Producto</th><th>Cantidad</th><th>POS</th><th>Estado</th></tr></thead>
+                        <tbody>
+                            ${report.transfers.map(t => `
+                                <tr>
+                                    <td>${t.id}</td>
+                                    <td>${new Date(t.transfer_date).toLocaleString('es-ES')}</td>
+                                    <td>${t.product || '—'}</td>
+                                    <td>${formatQuantity(t.quantity)}</td>
+                                    <td>${t.pos_name || '—'}</td>
+                                    <td>${t.status}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } catch (e) {
+                showToast('Error al generar reporte: ' + e.message, 'error');
+            }
+        }
+
+        function imprimirReporte() {
+            const contenido = document.getElementById('reporteContenido').innerHTML;
+            if (!contenido) {
+                showToast('Primero genera el reporte', 'warning');
+                return;
+            }
+            const ventana = window.open('', '_blank');
+            ventana.document.write(`
+                <html><head><title>Reporte de Transferencias</title>
+                <style>
+                    body { font-family: Arial; max-width: 800px; margin: 0 auto; padding: 20px; }
+                    h1 { text-align: center; }
+                    .resumen { display: flex; justify-content: space-around; margin: 20px 0; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 12px; }
+                    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+                    th { background: #f0f0f0; }
+                </style></head><body>
+                <h1>📊 Reporte de Transferencias</h1>
+                ${contenido}
+                </body></html>
+            `);
+            ventana.document.close();
+            ventana.print();
+        }
+
+        // ========== REPORTE POR PRODUCTO ==========
+        function toggleReporteProductos() {
+            const panel = document.getElementById('reporteProductosPanel');
+            const btn = document.getElementById('btnToggleReporteProductos');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            btn.textContent = panel.style.display === 'none' ? '📦 Ver reporte por producto' : '📦 Ocultar reporte';
+        }
+
+        async function generarReporteProductos() {
+            const start = document.getElementById('reportProdStartDate').value;
+            const end = document.getElementById('reportProdEndDate').value;
+            const posId = document.getElementById('reportProdPOS').value;
+
+            if (!start || !end) {
+                showToast('Selecciona un rango de fechas', 'warning');
+                return;
+            }
+
+            let url = `/warehouse/transfers/report/by-product?start_date=${start}&end_date=${end}`;
+            if (posId) url += `&pos_id=${posId}`;
+
+            try {
+                const report = await apiFetch(url);
+                document.getElementById('reporteProductosContenido').innerHTML = `
+                    <div class="resumen">
+                        <div><strong>Productos</strong><br>${report.total_products}</div>
+                        <div><strong>Transferencias</strong><br>${report.total_transfers}</div>
+                        <div><strong>Unidades</strong><br>${report.total_units}</div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>SKU</th>
+                                <th>POS</th>
+                                <th>Total transferido</th>
+                                <th>N° transferencias</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${report.products.map(p => {
+                                let rows = `
+                                    <tr style="background:#f8f9fa; font-weight:700;">
+                                        <td>${p.product_name}</td>
+                                        <td>${p.sku}</td>
+                                        <td>—</td>
+                                        <td><strong>${formatQuantity(p.total_quantity)}</strong></td>
+                                        <td>${p.total_transfers}</td>
+                                    </tr>
+                                `;
+                                rows += p.pos_breakdown.map(pb => `
+                                    <tr>
+                                        <td></td>
+                                        <td></td>
+                                        <td>${pb.pos_name}</td>
+                                        <td>${formatQuantity(pb.quantity)}</td>
+                                        <td>${pb.transfer_count}</td>
+                                    </tr>
+                                `).join('');
+                                return rows;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } catch (e) {
+                showToast('Error al generar reporte: ' + e.message, 'error');
+            }
+        }
+        function imprimirReporteProductos() {
+            const contenido = document.getElementById('reporteProductosContenido').innerHTML;
+            if (!contenido) {
+                showToast('Primero genera el reporte', 'warning');
+                return;
+            }
+            const ventana = window.open('', '_blank');
+            ventana.document.write(`
+                <html><head><title>Reporte por Producto</title>
+                <style>
+                    body { font-family: Arial; max-width: 900px; margin: 0 auto; padding: 20px; }
+                    h1 { text-align: center; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 12px; }
+                    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+                    th { background: #f0f0f0; }
+                </style></head><body>
+                <h1>📦 Reporte de Transferencias por Producto</h1>
+                ${contenido}
+                </body></html>
+            `);
+            ventana.document.close();
+            ventana.print();
+        }
+
+        // ========== UTILIDADES ==========
+        function formatQuantity(q) {
+            return parseFloat(q).toString();
+        }
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({
+                '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+            }[c]));
+        }
+    </script>
+</body>
+</html>

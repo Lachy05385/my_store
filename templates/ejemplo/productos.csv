@@ -1,0 +1,6 @@
+sku,name,description,price,cost,min_stock,category_id,has_inventory
+12345678,Arroz Pateko,Bolsas de 1kg,750.00,650.00,10,1,true
+6924060516397,Jabón de Lavar,Reebay barra 150gr,350.00,280.00,10,2,true
+6975749897409,Detergente,Paquete 400gr Marwa,650.00,480.00,5,2,true
+00000-406,Foto 4x6,Fotografía a color 4x6 pulgadas,1.10,0.35,0,4,false
+00000-507,Foto 5x7,Fotografía a color 5x7 pulgadas,1.50,0.50,0,4,false
