@@ -49,7 +49,9 @@ const Sidebar = {
             { section: 'Mi Punto de Venta', links: [
                 { href: '/pos/caja', icon: '💰', label: 'Caja' },
                 { href: '/pos/historial', icon: '📋', label: 'Historial de Ventas' },
-                { href: '/pos/transferencias', icon: '🔄', label: 'Transferencias pos' },   // <-- NUEVO
+                { href: '/pos/transferencias', icon: '🔄', label: 'Transferencias pos' },
+                { href: '/pos/stock', icon: '📦', label: 'Consultar Stock' },
+                { href: '/pos/cierre-turno', icon: '🔒', label: 'Cierre de turno' },  
                 { href: '/cash/withdrawal-requests', icon: '💸', label: 'Mis Retiros' },
             ]},
             /*{ section: 'Transferencias', links: [

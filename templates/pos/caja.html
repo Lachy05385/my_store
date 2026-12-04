@@ -371,165 +371,33 @@
             color: var(--gray-600);
             margin-top: 8px;
         }
+        .transfer-card .actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 14px 24px;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            z-index: 9999;
+            box-shadow: var(--shadow-lg);
+        }
+        .toast-success { background: var(--success); }
+        .toast-error { background: var(--danger); }
+        .toast-warning { background: var(--warning); }
 
         @media (max-width: 1024px) {
             .caja-layout {
                 grid-template-columns: 1fr;
                 height: auto;
             }
-        // estilos para resumen de ventas 
-
-        /* Historial de ventas */
-        .historial-section {
-            background: var(--white);
-            border-radius: var(--radius);
-            border: 1px solid var(--gray-200);
-            padding: 24px;
-            box-shadow: var(--shadow-sm);
-        }
-
-        .historial-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
-        .historial-header h2 {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: var(--gray-900);
-        }
-
-        .historial-resumen {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 16px;
-            margin-bottom: 20px;
-            padding: 16px;
-            background: var(--gray-100);
-            border-radius: var(--radius-sm);
-        }
-
-        .resumen-item {
-            text-align: center;
-        }
-
-        .resumen-item .label {
-            font-size: .75rem;
-            color: var(--gray-600);
-            text-transform: uppercase;
-            font-weight: 700;
-            letter-spacing: .5px;
-            display: block;
-            margin-bottom: 4px;
-        }
-
-        .resumen-item .value {
-            font-size: 1.3rem;
-            font-weight: 800;
-            color: var(--gray-900);
-        }
-
-        .resumen-item .value.success {
-            color: var(--success);
-        }
-
-        .resumen-item .value.info {
-            color: var(--info);
-        }
-
-        .table-container {
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: .85rem;
-        }
-
-        th {
-            background: var(--gray-100);
-            padding: 12px 10px;
-            text-align: left;
-            font-weight: 700;
-            color: var(--gray-700);
-            text-transform: uppercase;
-            letter-spacing: .5px;
-            font-size: .75rem;
-            white-space: nowrap;
-        }
-
-        td {
-            padding: 10px;
-            border-top: 1px solid var(--gray-100);
-            color: var(--gray-700);
-        }
-
-        tr:hover td {
-            background: var(--gray-100);
-        }
-
-        .badge {
-            display: inline-block;
-            padding: 3px 8px;
-            border-radius: 8px;
-            font-size: .7rem;
-            font-weight: 700;
-        }
-
-        .badge-individual {
-            background: #bee3f8;
-            color: #2c5282;
-        }
-
-        .badge-batch {
-            background: #feebc8;
-            color: #7b341e;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 40px;
-            color: var(--gray-500);
-        }
-
-        .spinner {
-            border: 3px solid var(--gray-200);
-            border-top: 3px solid var(--primary);
-            border-radius: 50%;
-            width: 32px;
-            height: 32px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 12px;
-        }
-
-         @keyframes spin {
-            to { transform: rotate(360deg); }
-                }
-            table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-            font-size: 12px;
-        }
-        th, td {
-            border: 1px solid #ccc;
-            padding: 10px 8px;   /* más padding vertical */
-            text-align: left;
-            vertical-align: top;
-            word-break: break-word;   /* permite que los nombres largos se ajusten */
-        }
-        th {
-            background: #f0f0f0;
-        }
-
-
-
-
         }
     </style>
 </head>
@@ -540,7 +408,6 @@
             <div id="topbar-container" class="topbar"></div>
             <div class="content">
                 <!-- Panel de transferencias pendientes -->
-                
                 <div id="pendingTransfersSection" style="display:none; margin-bottom: 24px;">
                     <div class="alert-card" id="pendingAlert">
                         <div class="alert-icon">🔔</div>
@@ -618,182 +485,100 @@
                         </div>
                     </div>
                 </div>
-                <!-- Historial de ventas del día -->
-                <div class="historial-section" style="margin-top: 32px;">
-                    <div class="historial-header">
-                        <h2>📋 Ventas del día</h2>
-                        <div class="historial-actions">
-                            <button class="btn btn-secondary btn-sm" onclick="cargarHistorialVentas()">🔄 Actualizar</button>
-                        </div>
-                    </div>
-
-                    <!-- Resumen del día -->
-                    <div class="historial-resumen" id="historialResumen" style="display:none;">
-                        <div class="resumen-item">
-                            <span class="label">Total ventas</span>
-                            <span class="value" id="resumenTotal">$0.00</span>
-                        </div>
-                        <div class="resumen-item">
-                            <span class="label">Efectivo</span>
-                            <span class="value" id="resumenEfectivo">$0.00</span>
-                        </div>
-                        <div class="resumen-item">
-                            <span class="label">Transferencia</span>
-                            <span class="value" id="resumenTransferencia">$0.00</span>
-                        </div>
-                        <div class="resumen-item">
-                            <span class="label">Transacciones</span>
-                            <span class="value" id="resumenCantidad">0</span>
-                        </div>
-                    </div>
-
-                    <!-- Tabla de ventas -->
-                    <div id="historialLoading" class="loading" style="display:none;">
-                        <div class="spinner"></div>
-                        <p>Cargando ventas...</p>
-                    </div>
-
-                    <div id="historialTableContainer" class="table-container" style="display:none;">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>#</th>
-                                    <th>Hora</th>
-                                    <th>Productos</th>
-                                    <th>Total</th>
-                                    <th>Efectivo</th>
-                                    <th>Transferencia</th>
-                                    <th>Cambio</th>
-                                    <th>Tipo</th>
-                                </tr>
-                            </thead>
-                            <tbody id="historialTbody"></tbody>
-                        </table>
-                    </div>
-
-                    <div id="historialEmpty" class="empty-state" style="display:none;">
-                        <div class="icon">📋</div>
-                        <h3>No hay ventas registradas hoy</h3>
-                    </div>
-                </div>
-
-
-
-
-
-
             </div>
         </div>
     </div>
 
-    <script src="/static/js/sidebar.js?v=2"></script>
+    <script src="/static/js/sidebar.js"></script>
     <script>
-       // const BASE_URL = window.location.origin;
-       //import { initLayout } from '/static/js/sidebar.js?v=2'; 
-       
+        // ========== ESTADO GLOBAL ==========
         let posId = null;
         let productos = [];
         let carrito = [];
-       
-
+        let currentUser = null;
+        let transferenciasPendientes = [];
 
         // ========== INICIALIZACIÓN ==========
         (async () => {
-            // 1. Obtener usuario y renderizar layout
-            const user = await initLayout('💰 Caja', 'Punto de venta');
+            currentUser = await initLayout('💰 Caja', 'Punto de venta');
+            if (!currentUser) return;
 
-            
-            if (!user) return;
-
-            // 2. Validar rol (normalizado a minúsculas)
-            const rol = (user.role || '').trim().toLowerCase();
+            const rol = (currentUser.role || '').trim().toLowerCase();
             if (rol !== 'cashier') {
                 showToast('Solo los cajeros pueden acceder a la caja', 'error');
                 setTimeout(() => window.location.href = '/panel', 1500);
                 return;
             }
 
-            // 3. Asignar posId
-            posId = user.pos_location_id;
+            posId = currentUser.pos_location_id;
             if (!posId) {
                 showToast('No tienes un POS asignado. Contacta al administrador.', 'error');
                 return;
             }
 
-            // 4. Cargar historial, stock y transferencias pendientes
-            await cargarHistorialVentas();
-            await cargarStockPOS();
-            await cargarTransferenciasPendientes();
-
-            // 5. Refrescar transferencias cada 30 segundos
+            await Promise.all([cargarStockPOS(), cargarTransferenciasPendientes()]);
             setInterval(cargarTransferenciasPendientes, 30000);
         })();
+
+        // ========== CARGAR PRODUCTOS ==========
+        async function cargarStockPOS() {
+            try {
+                const stock = await apiFetch(`/pos/${posId}/stock`);
+                productos = stock
+                    .filter(s => Number(s.quantity) > 0)
+                    .map(s => ({
+                        id: s.product_id,
+                        name: s.product?.name || 'Producto',
+                        sku: s.product?.sku || '',
+                        price: parseFloat(s.product?.price || 0),
+                        stock: parseFloat(s.quantity),
+                    }));
+                renderProductos();
+            } catch (e) {
+                console.error('Error cargando stock:', e);
+                showToast('Error al cargar productos: ' + e.message, 'error');
+            }
+        }
 
         // ========== TRANSFERENCIAS PENDIENTES ==========
         async function cargarTransferenciasPendientes() {
             try {
-                const transfers = await apiFetch(`/warehouse/transfers/pos/${posId}?pending_only=false`);
-                // Filtrar las pendientes para mostrar alerta
-                const pendientes = transfers.filter(t => t.status === 'pending');
+                const transfers = await apiFetch(`/warehouse/transfers/pos/${posId}`);
+                if (!Array.isArray(transfers)) return;
+
+                // Filtrar solo pendientes
+                transferenciasPendientes = transfers.filter(t => t.status === 'pending');
                 const section = document.getElementById('pendingTransfersSection');
                 const list = document.getElementById('pendingTransfersList');
                 const countSpan = document.getElementById('pendingCount');
 
-                if (!pendientes.length) {
+                if (!transferenciasPendientes.length) {
                     section.style.display = 'none';
                     return;
                 }
 
-                countSpan.textContent = pendientes.length;
+                countSpan.textContent = transferenciasPendientes.length;
                 section.style.display = 'block';
 
-                list.innerHTML = pendientes.map(t => `
+                list.innerHTML = transferenciasPendientes.map(t => `
                     <div class="transfer-card" id="transfer-${t.id}">
                         <div class="info">
                             <div class="folio">📄 Transferencia #${t.id}</div>
                             <div class="meta">
-                                Enviado por ID ${t.transferred_by} el ${new Date(t.transfer_date).toLocaleString('es-ES')}
+                                Enviado el ${new Date(t.transfer_date).toLocaleString('es-ES')}
                             </div>
                             <div class="items">
-                                ${t.quantity}x ${escapeHtml(t.product.name)}
+                                ${formatQuantity(t.quantity)}x ${escapeHtml(t.product?.name || 'Producto')}
                             </div>
                         </div>
                         <div class="actions">
-                            <button class="btn btn-success btn-sm" onclick="recibirTransferencia(${t.id})">✅ Recibir</button>
-                            <button class="btn btn-danger btn-sm" onclick="cancelarTransferencia(${t.id})">❌ Cancelar</button>
+                            <button class="btn btn-success btn-sm" onclick="abrirModalRecibir(${t.id})">✅ Recibir</button>
+                            <button class="btn btn-danger btn-sm" onclick="abrirModalCancelar(${t.id})">❌ Cancelar</button>
                         </div>
                     </div>
                 `).join('');
             } catch (e) {
-                console.warn('Error cargando transferencias:', e.message);
-            }
-        }
-
-        async function recibirTransferencia(transferId) {
-            if (!confirm('¿Confirmas que has recibido este producto?')) return;
-            try {
-                await apiFetch(`/warehouse/transfers/${transferId}/confirm`, {
-                    method: 'POST',
-                });
-                showToast('Transferencia confirmada', 'success');
-                await cargarTransferenciasPendientes();
-                await cargarStockPOS();
-            } catch (e) {
-                showToast(e.message, 'error');
-            }
-        }
-
-        async function cancelarTransferencia(transferId) {
-            if (!confirm('¿Cancelar esta transferencia? El producto volverá al almacén.')) return;
-            try {
-                await apiFetch(`/warehouse/transfers/${transferId}/cancel`, {
-                    method: 'POST',
-                });
-                showToast('Transferencia cancelada', 'success');
-                await cargarTransferenciasPendientes();
-                await cargarStockPOS();
-            } catch (e) {
-                showToast(e.message, 'error');
+                console.warn('Error cargando transferencias pendientes:', e.message);
             }
         }
 
@@ -809,37 +594,89 @@
             }
         }
 
-        async function recibirTransferencia(transferId) {
-            if (!confirm('¿Confirmas que has recibido todos los productos de esta transferencia?')) return;
+        // ========== MODAL DE CONFIRMACIÓN ==========
+        let transferenciaSeleccionada = null;
 
+        function abrirModalRecibir(transferId) {
+            const transfer = transferenciasPendientes.find(t => t.id === transferId);
+            if (!transfer) return;
+            transferenciaSeleccionada = { ...transfer, accion: 'recibir' };
+
+            document.getElementById('modalTransferenciaTitulo').textContent = 'Confirmar recepción';
+            document.getElementById('modalTransferenciaContenido').innerHTML = `
+                <div class="info-transferencia">
+                    <p><strong>Transferencia #${transfer.id}</strong></p>
+                    <p>Producto: <strong>${escapeHtml(transfer.product?.name || 'Producto')}</strong></p>
+                    <p>Cantidad: <strong>${formatQuantity(transfer.quantity)}</strong></p>
+                    <p>Enviado el: ${new Date(transfer.transfer_date).toLocaleString('es-ES')}</p>
+                </div>
+                <p>¿Confirmas que has recibido este producto correctamente?</p>
+            `;
+            const btn = document.getElementById('modalTransferenciaBtnConfirmar');
+            btn.className = 'btn btn-success';
+            btn.textContent = '✅ Recibir';
+            btn.onclick = () => confirmarRecepcion();
+            document.getElementById('modalTransferencia').classList.add('active');
+        }
+
+        function abrirModalCancelar(transferId) {
+            const transfer = transferenciasPendientes.find(t => t.id === transferId);
+            if (!transfer) return;
+            transferenciaSeleccionada = { ...transfer, accion: 'cancelar' };
+
+            document.getElementById('modalTransferenciaTitulo').textContent = 'Cancelar transferencia';
+            document.getElementById('modalTransferenciaContenido').innerHTML = `
+                <div class="info-transferencia">
+                    <p><strong>Transferencia #${transfer.id}</strong></p>
+                    <p>Producto: <strong>${escapeHtml(transfer.product?.name || 'Producto')}</strong></p>
+                    <p>Cantidad: <strong>${formatQuantity(transfer.quantity)}</strong></p>
+                    <p>Enviado el: ${new Date(transfer.transfer_date).toLocaleString('es-ES')}</p>
+                </div>
+                <p>¿Estás seguro de cancelar esta transferencia? El producto volverá al almacén.</p>
+            `;
+            const btn = document.getElementById('modalTransferenciaBtnConfirmar');
+            btn.className = 'btn btn-danger';
+            btn.textContent = '❌ Cancelar';
+            btn.onclick = () => confirmarCancelacion();
+            document.getElementById('modalTransferencia').classList.add('active');
+        }
+
+        function cerrarModalTransferencia() {
+            document.getElementById('modalTransferencia').classList.remove('active');
+            transferenciaSeleccionada = null;
+        }
+
+        async function confirmarRecepcion() {
+            if (!transferenciaSeleccionada) return;
+            const id = transferenciaSeleccionada.id;
+            cerrarModalTransferencia();
             try {
-                await apiFetch(`/warehouse/transfers/${transferId}/confirm`, {
+                await apiFetch(`/warehouse/transfers/${id}/receive`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({}),
                 });
-                showToast('Transferencia recibida correctamente', 'success');
+                showToast('✅ Transferencia recibida correctamente', 'success');
                 await Promise.all([cargarTransferenciasPendientes(), cargarStockPOS()]);
             } catch (e) {
                 showToast(e.message, 'error');
             }
         }
 
-        // ========== CARGAR PRODUCTOS ==========
-        async function cargarStockPOS() {
+        async function confirmarCancelacion() {
+            if (!transferenciaSeleccionada) return;
+            const id = transferenciaSeleccionada.id;
+            cerrarModalTransferencia();
             try {
-                const stock = await apiFetch(`/pos/${posId}/stock`);
-                productos = stock.filter(s => s.quantity > 0).map(s => ({
-                    id: s.product_id,
-                    name: s.product.name,
-                    sku: s.product.sku,
-                    price: parseFloat(s.product.price),   // <-- convertir a número
-                    stock: parseFloat(s.quantity),        // <-- también quantity
-                    
-                }));
-                renderProductos();
+                await apiFetch(`/warehouse/transfers/${id}/cancel`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({}),
+                });
+                showToast('Transferencia cancelada', 'success');
+                await Promise.all([cargarTransferenciasPendientes(), cargarStockPOS()]);
             } catch (e) {
-                showToast('Error al cargar productos: ' + e.message, 'error');
+                showToast(e.message, 'error');
             }
         }
 
@@ -867,7 +704,7 @@
                     <div class="nombre">${escapeHtml(p.name)}</div>
                     <div class="sku">${escapeHtml(p.sku)}</div>
                     <div class="precio">$${p.price.toFixed(2)}</div>
-                    <div class="stock">Stock: ${p.stock}</div>
+                    <div class="stock">Stock: ${formatQuantity(p.stock)}</div>
                 </div>
             `).join('');
         }
@@ -1010,8 +847,8 @@
                 actualizarVuelto();
             }
         }
-        //=========== RESUMEN DE VENTAS =====
-        // ========== IMPRIMIR ÚLTIMO VALE ==========
+
+        // ========== IMPRIMIR VALE ==========
         async function imprimirUltimoVale() {
             try {
                 const ventas = await apiFetch(`/pos/${posId}/sales`);
@@ -1020,7 +857,6 @@
                     return;
                 }
 
-                // Ordenar por fecha descendente y tomar la más reciente
                 const ultima = ventas.sort((a, b) => new Date(b.sale_date) - new Date(a.sale_date))[0];
 
                 const ventana = window.open('', '_blank');
@@ -1139,86 +975,45 @@
                 showToast('Error al generar reporte: ' + e.message, 'error');
             }
         }
-        // ========== HISTORIAL DE VENTAS ==========
-        async function cargarHistorialVentas() {
-            const loading = document.getElementById('historialLoading');
-            const tableContainer = document.getElementById('historialTableContainer');
-            const empty = document.getElementById('historialEmpty');
-            const resumen = document.getElementById('historialResumen');
-
-            loading.style.display = 'block';
-            tableContainer.style.display = 'none';
-            empty.style.display = 'none';
-            resumen.style.display = 'none';
-
-            try {
-                const ventas = await apiFetch(`/pos/${posId}/sales`);
-
-                loading.style.display = 'none';
-
-                if (!ventas || !ventas.length) {
-                    empty.style.display = 'block';
-                    return;
-                }
-
-                // Filtrar solo las ventas del día (opcional, o mostrar todas)
-                const hoy = new Date().toISOString().split('T')[0];
-                const ventasHoy = ventas.filter(v => v.sale_date.startsWith(hoy));
-
-                if (!ventasHoy.length) {
-                    empty.style.display = 'block';
-                    return;
-                }
-
-                // Calcular resumen
-                const total = ventasHoy.reduce((sum, v) => sum + v.total_amount, 0);
-                const efectivo = ventasHoy.reduce((sum, v) => sum + v.cash_amount, 0);
-                const transferencia = ventasHoy.reduce((sum, v) => sum + v.transfer_amount, 0);
-                const cantidad = ventasHoy.length;
-
-                document.getElementById('resumenTotal').textContent = `$${total.toFixed(2)}`;
-                document.getElementById('resumenEfectivo').textContent = `$${efectivo.toFixed(2)}`;
-                document.getElementById('resumenTransferencia').textContent = `$${transferencia.toFixed(2)}`;
-                document.getElementById('resumenCantidad').textContent = cantidad;
-                resumen.style.display = 'grid';
-
-                // Renderizar tabla
-                document.getElementById('historialTbody').innerHTML = ventasHoy.map(v => {
-                    const hora = new Date(v.sale_date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-                    const productos = v.items.map(i => `${i.quantity}x ${i.product_name || 'Producto'}`).join(', ');
-                    const badgeClass = v.sale_type === 'individual' ? 'badge-individual' : 'badge-batch';
-                    return `
-                        <tr>
-                            <td><strong>#${v.id}</strong></td>
-                            <td>${hora}</td>
-                            <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(productos)}">
-                                ${escapeHtml(productos)}
-                            </td>
-                            <td><strong>$${v.total_amount.toFixed(2)}</strong></td>
-                            <td>$${v.cash_amount.toFixed(2)}</td>
-                            <td>$${v.transfer_amount.toFixed(2)}</td>
-                            <td>$${v.change_given.toFixed(2)}</td>
-                            <td><span class="badge ${badgeClass}">${v.sale_type}</span></td>
-                        </tr>
-                    `;
-                }).join('');
-
-                tableContainer.style.display = 'block';
-            } catch (e) {
-                loading.style.display = 'none';
-                showToast('Error al cargar historial: ' + e.message, 'error');
-            }
-        }
-
-
-
 
         // ========== UTILIDADES ==========
+        function formatQuantity(q) {
+            return parseFloat(q).toString();
+        }
+
         function escapeHtml(s) {
             return String(s ?? '').replace(/[&<>"']/g, c => ({
                 '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
             }[c]));
         }
     </script>
+
+    <!-- Modal de confirmación de transferencia -->
+    <div class="modal-overlay" id="modalTransferencia" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); align-items:center; justify-content:center; z-index:1000; padding:20px;">
+        <div class="modal" style="background:white; border-radius:15px; max-width:500px; width:100%; padding:30px;">
+            <h2 id="modalTransferenciaTitulo" style="margin-bottom:20px; font-size:1.3em;">Confirmar</h2>
+            <div id="modalTransferenciaContenido"></div>
+            <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:20px;">
+                <button class="btn btn-secondary" onclick="cerrarModalTransferencia()">Cancelar</button>
+                <button class="btn btn-success" id="modalTransferenciaBtnConfirmar">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .info-transferencia {
+            background: var(--gray-100);
+            padding: 15px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 20px;
+        }
+        .info-transferencia p {
+            margin: 6px 0;
+            font-size: .9rem;
+        }
+        .modal-overlay.active {
+            display: flex !important;
+        }
+    </style>
 </body>
 </html>

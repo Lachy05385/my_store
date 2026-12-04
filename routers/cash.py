@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Optional,Dict
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 from database.database import get_db
 from models.user_models import User, UserRole
 from models.cash_models import CashRegister, CashWithdrawal
-from models.cash_models import CashWithdrawalRequest  # asumo que existe el modelo
+from models.cash_models import CashWithdrawalRequest,Sale,SaleItem  # asumo que existe el modelo
 from schemas.cash_schemas import (
     CashWithdrawalCreate,
     CashWithdrawal as CashWithdrawalSchema,
@@ -19,8 +19,10 @@ from schemas.cash_schemas import (
     CashWithdrawalRequestAuthorize,
     CashWithdrawalRequest as CashWithdrawalRequestSchema,
     CashWithdrawalRequestWithDetails,
-    WithdrawalStatus,
+    WithdrawalStatus, POSLocation, CashFlowReport
 )
+from models.inventory_models import TransferToPOS, POSLocation
+#from schemas.cash_schemas import CashDenomination, CashBreakdownRequest, CashBreakdownResponse
 from routers.auth import get_current_user
 
 router = APIRouter(prefix="/cash", tags=["cash"])
@@ -76,7 +78,6 @@ def get_registers_summary(
         "registers_count": len(detalle),
         "registers": detalle,
     }
-
 
 
 
@@ -405,3 +406,169 @@ def authorize_withdrawal_request(
         authorizer_name=current_user.full_name,
         pos_location_name=request.cash_register.pos_location.name if request.cash_register else "",
     )
+    
+    
+@router.get("/register/{pos_id}/summary")
+def get_register_summary(
+    pos_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Devuelve el resumen de caja del POS: efectivo esperado, ventas del día, etc.
+    Solo el cajero del POS o admin pueden acceder.
+    """
+    if current_user.role == UserRole.CASHIER and current_user.pos_location_id != pos_id:
+        raise HTTPException(403, "No tienes acceso a este POS")
+    if current_user.role not in [UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER, UserRole.CASHIER]:
+        raise HTTPException(403, "Sin permisos")
+
+    pos = db.query(POSLocation).filter(POSLocation.id == pos_id).first()
+    if not pos:
+        raise HTTPException(404, "POS no encontrado")
+
+    register = db.query(CashRegister).filter(CashRegister.pos_location_id == pos_id).first()
+    if not register:
+        raise HTTPException(404, "Caja registradora no encontrada")
+
+    # Ventas del día (efectivo y transferencia)
+    from datetime import datetime, time
+    today = datetime.today().date()
+    start = datetime.combine(today, time.min)
+    end = datetime.combine(today, time.max)
+
+    sales_today = db.query(Sale).filter(
+        Sale.pos_location_id == pos_id,
+        Sale.sale_date >= start,
+        Sale.sale_date <= end,
+    ).all()
+
+    total_sales = sum(float(s.total_amount) for s in sales_today)
+    cash_sales = sum(float(s.cash_amount) for s in sales_today)
+    transfer_sales = sum(float(s.transfer_amount) for s in sales_today)
+
+    # Transferencias pendientes
+    pending_transfers = db.query(TransferToPOS).filter(
+        TransferToPOS.pos_location_id == pos_id,
+        TransferToPOS.status == "pending"
+    ).count()
+
+    return {
+        "pos_id": pos_id,
+        "pos_name": pos.name,
+        "current_balance": float(register.current_balance),
+        "sales_today": {
+            "total": total_sales,
+            "cash": cash_sales,
+            "transfer": transfer_sales,
+            "count": len(sales_today),
+        },
+        "pending_transfers": pending_transfers,
+    }
+
+
+@router.post("/register/{pos_id}/close")
+def close_register(
+    pos_id: int,
+    data: dict,   # { "counted_cash": float, "notes": str }
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Cierra el turno de caja. Verifica que no haya transferencias pendientes.
+    Compara el efectivo contado con el esperado.
+    """
+    if current_user.role != UserRole.CASHIER:
+        raise HTTPException(403, "Solo el cajero puede cerrar su turno")
+    if current_user.pos_location_id != pos_id:
+        raise HTTPException(403, "No tienes acceso a este POS")
+
+    # Verificar transferencias pendientes
+    pending = db.query(TransferToPOS).filter(
+        TransferToPOS.pos_location_id == pos_id,
+        TransferToPOS.status == "pending"
+    ).count()
+    if pending > 0:
+        raise HTTPException(400, f"Hay {pending} transferencias pendientes de recibir. Recíbelas antes de cerrar.")
+
+    register = db.query(CashRegister).filter(CashRegister.pos_location_id == pos_id).first()
+    if not register:
+        raise HTTPException(404, "Caja registradora no encontrada")
+
+    counted = float(data.get("counted_cash", 0))
+    expected = float(register.current_balance)
+    difference = counted - expected
+
+    # Registrar cierre (puedes crear un modelo CashClosure o solo actualizar el balance)
+    # Por simplicidad, actualizamos el balance al contado y guardamos una nota.
+    register.current_balance = counted
+    # Opcional: guardar un registro de cierre en una tabla aparte.
+
+    db.commit()
+
+    return {
+        "pos_id": pos_id,
+        "pos_name": register.pos_location.name if register.pos_location else "—",
+        "expected": expected,
+        "counted": counted,
+        "difference": difference,
+        "message": "Cierre de turno registrado correctamente" if difference == 0 else f"Cierre con diferencia de ${difference:.2f}",
+    }
+    
+from pydantic import BaseModel
+from typing import Dict
+
+class CashDenomination(BaseModel):
+    denomination: float  # valor del billete/moneda
+    quantity: int        # cantidad de billetes/monedas
+
+class CashBreakdownRequest(BaseModel):
+    denominations: Dict[str, int]  # { "20000": 2, "10000": 1, ... }
+    # También puedes recibir el total contado, pero lo calculamos nosotros
+
+class CashBreakdownResponse(BaseModel):
+    breakdown: Dict[str, dict]  # { "20000": { "quantity": 2, "subtotal": 40000 }, ... }
+    total: float    
+    
+    
+    
+    
+    
+    
+    
+@router.post("/register/{pos_id}/cash-breakdown", response_model=CashBreakdownResponse)
+def calculate_cash_breakdown(
+    pos_id: int,
+    data: Dict[str, int],  # { "20000": 2, "10000": 1, ... }
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Recibe un diccionario con la cantidad de cada denominación y devuelve el desglose total.
+    Ejemplo de body: { "20000": 2, "10000": 1, "5000": 0, "2000": 3, ... }
+    """
+    # Validar POS y permisos (opcional)
+    if current_user.role == UserRole.CASHIER and current_user.pos_location_id != pos_id:
+        raise HTTPException(403, "No tienes acceso a este POS")
+
+    # Denominaciones permitidas (billetes y monedas)
+    DENOMINATIONS = [20000.00, 10000.00, 5000.00, 2000.00, 1000.00, 500.00,
+                     200.00, 100.00, 50.00, 20.00, 10.00, 5.00, 1.00]
+
+    breakdown = {}
+    total = 0.0
+
+    for denom in DENOMINATIONS:
+        key = str(int(denom))  # "20000", "10000", ...
+        qty = data.get(key, 0)
+        subtotal = denom * qty
+        breakdown[key] = {
+            "quantity": qty,
+            "subtotal": subtotal,
+        }
+        total += subtotal
+
+    return {
+        "breakdown": breakdown,
+        "total": total,
+    }

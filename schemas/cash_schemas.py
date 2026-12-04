@@ -233,3 +233,5 @@ class InventoryAlert(BaseModel):
     current_stock: int
     min_stock: int
     alert_type: str  # "low_stock" | "out_of_stock"
+    
+    

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📦 Stock del POS - MiPOS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/pos.css">
+    <style>
+        .container { max-width: 1200px; margin: 0 auto; padding: 30px 20px; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px; }
+        .page-header h1 { color: var(--gray-900); font-size: 1.8em; }
+        .toolbar { display: flex; gap: 15px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .toolbar input { flex: 1; min-width: 250px; padding: 12px 16px; border: 2px solid var(--gray-200); border-radius: var(--radius-sm); font-size: .95em; outline: none; }
+        .toolbar input:focus { border-color: var(--primary); }
+        .toolbar select { padding: 12px 16px; border: 2px solid var(--gray-200); border-radius: var(--radius-sm); font-size: .95em; outline: none; }
+        .toolbar select:focus { border-color: var(--primary); }
+
+        .table-container { background: white; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: var(--gray-100); padding: 14px 16px; text-align: left; font-weight: 700; color: var(--gray-700); font-size: .85em; text-transform: uppercase; letter-spacing: .5px; }
+        td { padding: 14px 16px; border-top: 1px solid var(--gray-100); color: var(--gray-700); vertical-align: middle; }
+        tr:hover td { background: var(--gray-100); }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 10px; font-size: .75em; font-weight: 700; }
+        .badge-ok { background: #c6f6d5; color: #22543d; }
+        .badge-low { background: #feebc8; color: #7b341e; }
+        .badge-out { background: #fed7d7; color: #742a2a; }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--gray-400); }
+        .loading { text-align: center; padding: 40px; color: var(--gray-500); }
+        .spinner { border: 3px solid var(--gray-200); border-top: 3px solid var(--primary); border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 10px; color: white; font-weight: 600; z-index: 9999; }
+        .toast-success { background: var(--success); }
+        .toast-error { background: var(--danger); }
+        .toast-warning { background: var(--warning); }
+
+        @media (max-width: 768px) {
+            .container { padding: 20px; }
+            .toolbar { flex-direction: column; align-items: stretch; }
+            table { font-size: .85em; }
+            th, td { padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <div id="sidebar-container"></div>
+        <div class="main-content">
+            <div id="topbar-container" class="topbar"></div>
+            <div class="content">
+                <div class="container">
+                    <div class="page-header">
+                        <h1>📦 Stock del Punto de Venta</h1>
+                    </div>
+
+                    <div class="toolbar">
+                        <input type="text" id="searchInput" placeholder="🔍 Buscar por nombre o SKU..." oninput="filtrarStock()">
+                        <select id="posSelect" onchange="cambiarPOS()" style="display:none;">
+                            <option value="">Selecciona POS</option>
+                        </select>
+                    </div>
+
+                    <div id="loading" class="loading" style="display:none;">
+                        <div class="spinner"></div>
+                        <p>Cargando stock...</p>
+                    </div>
+
+                    <div id="tableContainer" class="table-container" style="display:none;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Producto</th>
+                                    <th>Cantidad</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="emptyState" class="empty-state" style="display:none;">
+                        <div class="icon">📦</div>
+                        <h3>No hay productos en stock</h3>
+                        <p style="font-size:.9rem; margin-top:8px;">Solicita una transferencia al almacén.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/sidebar.js"></script>
+    <script>
+        let posId = null;
+        let stockData = [];
+        let esAdmin = false;
+
+        (async () => {
+            const user = await initLayout('📦 Stock del POS', 'Consulta de existencias');
+            if (!user) return;
+
+            const rol = (user.role || '').trim().toUpperCase();
+            esAdmin = rol === 'ADMIN' || rol === 'WAREHOUSE_MANAGER';
+
+            if (esAdmin) {
+                // Admin/warehouse: mostrar selector de POS
+                document.getElementById('posSelect').style.display = 'block';
+                await cargarPOS();
+            } else if (rol === 'CASHIER') {
+                posId = user.pos_location_id;
+                if (!posId) {
+                    showToast('No tienes un POS asignado', 'error');
+                    return;
+                }
+                await cargarStock(posId);
+            } else {
+                showToast('No tienes permiso para ver esta página', 'error');
+                setTimeout(() => window.location.href = '/panel', 1500);
+            }
+        })();
+
+        async function cargarPOS() {
+            try {
+                const pos = await apiFetch('/pos/locations?active_only=true');
+                const select = document.getElementById('posSelect');
+                select.innerHTML = '<option value="">— Selecciona POS —</option>' +
+                    pos.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+            } catch (e) {
+                showToast('Error al cargar POS: ' + e.message, 'error');
+            }
+        }
+
+        async function cambiarPOS() {
+            const select = document.getElementById('posSelect');
+            posId = parseInt(select.value);
+            if (!posId) {
+                document.getElementById('tableContainer').style.display = 'none';
+                document.getElementById('emptyState').style.display = 'none';
+                return;
+            }
+            await cargarStock(posId);
+        }
+
+        async function cargarStock(posId) {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('tableContainer').style.display = 'none';
+            document.getElementById('emptyState').style.display = 'none';
+
+            try {
+                const stock = await apiFetch(`/pos/${posId}/stock`);
+                stockData = stock.filter(s => s.quantity > 0).map(s => ({
+                    id: s.product_id,
+                    name: s.product?.name || 'Producto',
+                    sku: s.product?.sku || '',
+                    quantity: parseFloat(s.quantity),
+                }));
+                document.getElementById('loading').style.display = 'none';
+                renderTabla();
+            } catch (e) {
+                document.getElementById('loading').style.display = 'none';
+                showToast('Error al cargar stock: ' + e.message, 'error');
+            }
+        }
+
+        function renderTabla() {
+            const search = document.getElementById('searchInput').value.trim().toLowerCase();
+            let filtrados = stockData;
+            if (search) {
+                filtrados = stockData.filter(p =>
+                    p.name.toLowerCase().includes(search) || p.sku.toLowerCase().includes(search)
+                );
+            }
+
+            if (!filtrados.length) {
+                document.getElementById('tableContainer').style.display = 'none';
+                document.getElementById('emptyState').style.display = 'block';
+                return;
+            }
+
+            document.getElementById('tbody').innerHTML = filtrados.map(p => {
+                let badgeClass = 'badge-ok';
+                let badgeText = 'OK';
+                if (p.quantity === 0) { badgeClass = 'badge-out'; badgeText = 'SIN STOCK'; }
+                else if (p.quantity < 5) { badgeClass = 'badge-low'; badgeText = 'BAJO'; }
+
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(p.sku)}</strong></td>
+                        <td>${escapeHtml(p.name)}</td>
+                        <td><strong>${formatQuantity(p.quantity)}</strong></td>
+                        <td><span class="badge ${badgeClass}">${badgeText}</span></td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('tableContainer').style.display = 'block';
+        }
+
+        function filtrarStock() {
+            renderTabla();
+        }
+
+        function formatQuantity(q) {
+            return parseFloat(q).toString();
+        }
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({
+                '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+            }[c]));
+        }
+    </script>
+</body>
+</html>

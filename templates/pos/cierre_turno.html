@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔒 Cierre de Turno - MiPOS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/pos.css">
+    <style>
+        .container { max-width: 900px; margin: 0 auto; padding: 30px 20px; }
+        .page-header { margin-bottom: 25px; }
+        .page-header h1 { color: var(--gray-900); font-size: 1.8em; }
+        .card { background: white; border-radius: var(--radius); padding: 25px; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); margin-bottom: 20px; }
+        .resumen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .resumen-item { background: var(--gray-100); padding: 15px; border-radius: var(--radius-sm); }
+        .resumen-item .label { font-size: .75rem; color: var(--gray-600); text-transform: uppercase; font-weight: 700; margin-bottom: 4px; }
+        .resumen-item .value { font-size: 1.3rem; font-weight: 800; color: var(--gray-900); }
+        .resumen-item .value.success { color: var(--success); }
+        .resumen-item .value.warning { color: var(--warning); }
+        .resumen-item .value.danger { color: var(--danger); }
+        .alerta { background: #fef3c7; border-left: 4px solid var(--warning); padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .alerta p { margin: 0; color: #92400e; }
+        .btn { padding: 12px 24px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: .95em; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102,126,234,.4); }
+        .btn-secondary { background: var(--gray-200); color: var(--gray-800); }
+        .btn-secondary:hover { background: var(--gray-400); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #e53e3e; }
+        .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+        .form-group label { font-weight: 700; color: var(--gray-900); font-size: .9em; }
+        .form-group input, .form-group textarea {
+            padding: 12px 16px; border: 2px solid var(--gray-200); border-radius: var(--radius-sm);
+            font-size: .95em; outline: none; background: white;
+        }
+        .form-group input:focus, .form-group textarea:focus { border-color: var(--primary); }
+        .difference-box { padding: 15px; border-radius: 8px; text-align: center; font-weight: 700; margin-bottom: 20px; }
+        .difference-box.positive { background: #c6f6d5; color: #22543d; }
+        .difference-box.negative { background: #fed7d7; color: #742a2a; }
+        .difference-box.zero { background: #c6f6d5; color: #22543d; }
+
+        /* Desglose */
+        .desglose-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .desglose-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--gray-100);
+            padding: 10px 12px;
+            border-radius: 8px;
+            min-width: 0; /* permite que el contenido se ajuste */
+        }
+
+        .desglose-item label {
+            font-weight: 600;
+            font-size: .8rem;
+            min-width: 60px;
+            white-space: nowrap;
+        }
+
+        .desglose-item input {
+            width: 60px;
+            padding: 6px;
+            border: 1px solid var(--gray-200);
+            border-radius: 4px;
+            font-size: .85rem;
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .desglose-item .subtotal {
+            font-weight: 700;
+            font-size: .8rem;
+            color: var(--gray-700);
+            min-width: 70px;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        /* Responsive: en pantallas muy pequeñas, 2 columnas o 1 */
+        @media (max-width: 600px) {
+            .desglose-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        @media (max-width: 400px) {
+            .desglose-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 10px; color: white; font-weight: 600; z-index: 9999; }
+        .toast-success { background: var(--success); }
+        .toast-error { background: var(--danger); }
+        .toast-warning { background: var(--warning); }
+        .loading { text-align: center; padding: 40px; color: var(--gray-500); }
+        .spinner { border: 3px solid var(--gray-200); border-top: 3px solid var(--primary); border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 600px) {
+            .resumen-grid { grid-template-columns: 1fr; }
+            .desglose-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <div id="sidebar-container"></div>
+        <div class="main-content">
+            <div id="topbar-container" class="topbar"></div>
+            <div class="content">
+                <div class="container">
+                    <div class="page-header">
+                        <h1>🔒 Cierre de Turno</h1>
+                        <p style="color: var(--gray-500); margin-top: 8px;">Verifica el efectivo y cierra el turno de tu punto de venta.</p>
+                    </div>
+
+                    <div id="loading" class="loading" style="display:none;">
+                        <div class="spinner"></div>
+                        <p>Cargando resumen de caja...</p>
+                    </div>
+
+                    <div id="contenido" style="display:none;">
+                        <!-- Alerta de transferencias pendientes -->
+                        <div id="alertaPendientes" class="alerta" style="display:none;">
+                            <p>⚠️ Tienes <strong id="pendingCount">0</strong> transferencias pendientes de recibir. Debes recibirlas antes de cerrar el turno.</p>
+                            <button class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="window.location.href='/pos/transferencias'">Ir a transferencias</button>
+                        </div>
+
+                        <!-- Resumen de caja -->
+                        <div class="card">
+                            <h2 style="margin-bottom: 20px; font-size: 1.1em;">📊 Resumen del día</h2>
+                            <div class="resumen-grid">
+                                <div class="resumen-item">
+                                    <div class="label">Efectivo esperado en caja</div>
+                                    <div class="value" id="efectivoEsperado">$0.00</div>
+                                </div>
+                                <div class="resumen-item">
+                                    <div class="label">Ventas del día (total)</div>
+                                    <div class="value" id="ventasTotal">$0.00</div>
+                                </div>
+                                <div class="resumen-item">
+                                    <div class="label">Ventas en efectivo</div>
+                                    <div class="value success" id="ventasEfectivo">$0.00</div>
+                                </div>
+                                <div class="resumen-item">
+                                    <div class="label">Ventas por transferencia</div>
+                                    <div class="value" id="ventasTransferencia">$0.00</div>
+                                </div>
+                                <div class="resumen-item">
+                                    <div class="label">N° de ventas</div>
+                                    <div class="value" id="ventasCount">0</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Desglose de efectivo -->
+                        <div class="card">
+                            <h2 style="margin-bottom: 20px; font-size: 1.1em;">💵 Desglose de efectivo</h2>
+                            <button class="btn btn-secondary" onclick="toggleDesglose()" id="btnToggleDesglose">📋 Ingresar desglose</button>
+                            <div id="desgloseContainer" style="display:none; margin-top: 20px;">
+                                <!-- Generado dinámicamente -->
+                            </div>
+                        </div>
+
+                        <!-- Confirmar efectivo -->
+                        <div class="card">
+                            <h2 style="margin-bottom: 20px; font-size: 1.1em;">💰 Confirmar cierre</h2>
+                            <div class="form-group">
+                                <label>Efectivo contado</label>
+                                <input type="number" id="contadoInput" step="0.01" min="0" oninput="calcularDiferencia()">
+                            </div>
+                            <div id="differenceBox" class="difference-box" style="display:none;"></div>
+                            <div class="form-group">
+                                <label>Notas (opcional)</label>
+                                <textarea id="notasInput" rows="2" placeholder="Observaciones..."></textarea>
+                            </div>
+                            <div style="display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap;">
+                                <button class="btn btn-secondary" onclick="window.location.href='/pos/caja'">Cancelar</button>
+                                <button class="btn btn-primary" id="btnCerrar" onclick="confirmarCierre()" disabled>Cerrar turno</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/sidebar.js"></script>
+    <script>
+        const DENOMINATIONS = [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 1];
+        let resumen = null;
+        let desgloseVisible = false;
+
+        (async () => {
+            const user = await initLayout('🔒 Cierre de Turno', 'Verificar efectivo y cerrar');
+            if (!user) return;
+
+            const rol = (user.role || '').trim().toUpperCase();
+            if (rol !== 'CASHIER') {
+                showToast('Solo los cajeros pueden cerrar turno', 'error');
+                setTimeout(() => window.location.href = '/panel', 1500);
+                return;
+            }
+
+            const posId = user.pos_location_id;
+            if (!posId) {
+                showToast('No tienes un POS asignado', 'error');
+                return;
+            }
+
+            await cargarResumen(posId);
+        })();
+
+        async function cargarResumen(posId) {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('contenido').style.display = 'none';
+
+            try {
+                const data = await apiFetch(`/cash/register/${posId}/summary`);
+                resumen = data;
+
+                // Mostrar alerta si hay transferencias pendientes
+                if (data.pending_transfers > 0) {
+                    document.getElementById('alertaPendientes').style.display = 'block';
+                    document.getElementById('pendingCount').textContent = data.pending_transfers;
+                    document.getElementById('btnCerrar').disabled = true;
+                } else {
+                    document.getElementById('alertaPendientes').style.display = 'none';
+                    document.getElementById('btnCerrar').disabled = false;
+                }
+
+                // Mostrar resumen
+                document.getElementById('efectivoEsperado').textContent = `$${data.current_balance.toFixed(2)}`;
+                document.getElementById('ventasTotal').textContent = `$${data.sales_today.total.toFixed(2)}`;
+                document.getElementById('ventasEfectivo').textContent = `$${data.sales_today.cash.toFixed(2)}`;
+                document.getElementById('ventasTransferencia').textContent = `$${data.sales_today.transfer.toFixed(2)}`;
+                document.getElementById('ventasCount').textContent = data.sales_today.count;
+
+                // Precargar el efectivo contado con el esperado
+                document.getElementById('contadoInput').value = data.current_balance.toFixed(2);
+                calcularDiferencia();
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('contenido').style.display = 'block';
+            } catch (e) {
+                document.getElementById('loading').style.display = 'none';
+                showToast('Error al cargar resumen: ' + e.message, 'error');
+            }
+        }
+
+        function toggleDesglose() {
+            desgloseVisible = !desgloseVisible;
+            const container = document.getElementById('desgloseContainer');
+            const btn = document.getElementById('btnToggleDesglose');
+            container.style.display = desgloseVisible ? 'block' : 'none';
+            btn.textContent = desgloseVisible ? '📋 Ocultar desglose' : '📋 Ingresar desglose';
+            if (desgloseVisible && container.children.length === 0) {
+                renderDesgloseForm();
+            }
+        }
+
+        function renderDesgloseForm() {
+            const container = document.getElementById('desgloseContainer');
+            container.innerHTML = `
+                <div class="desglose-grid" id="desgloseGrid"></div>
+                <div class="desglose-total">
+                    <strong>Total desglosado:</strong> $<span id="desgloseTotal">0.00</span>
+                </div>
+                <div style="margin-top: 15px; display: flex; gap: 10px; justify-content: flex-end;">
+                    <button class="btn btn-secondary btn-sm" onclick="imprimirDesglose()">🖨️ Imprimir desglose</button>
+                </div>
+            `;
+
+            const grid = document.getElementById('desgloseGrid');
+            DENOMINATIONS.forEach(denom => {
+                const item = document.createElement('div');
+                item.className = 'desglose-item';
+                item.innerHTML = `
+                    <label>$${denom.toLocaleString('es-ES')}</label>
+                    <input type="number" id="denom_${denom}" min="0" step="1" value="0" oninput="calcularDesglose()">
+                    <span class="subtotal" id="subtotal_${denom}">$0.00</span>
+                `;
+                grid.appendChild(item);
+            });
+        }
+
+        function calcularDesglose() {
+            let total = 0;
+            DENOMINATIONS.forEach(denom => {
+                const input = document.getElementById(`denom_${denom}`);
+                if (!input) return;
+                const qty = parseInt(input.value) || 0;
+                const subtotal = denom * qty;
+                document.getElementById(`subtotal_${denom}`).textContent = `$${subtotal.toFixed(2)}`;
+                total += subtotal;
+            });
+            const totalSpan = document.getElementById('desgloseTotal');
+            if (totalSpan) totalSpan.textContent = total.toFixed(2);
+
+            // Actualizar el efectivo contado con el total del desglose
+            document.getElementById('contadoInput').value = total.toFixed(2);
+            calcularDiferencia();
+        }
+
+        function calcularDiferencia() {
+            if (!resumen) return;
+            const esperado = resumen.current_balance;
+            const contado = parseFloat(document.getElementById('contadoInput').value) || 0;
+            const diferencia = contado - esperado;
+            const box = document.getElementById('differenceBox');
+
+            box.style.display = 'block';
+            if (Math.abs(diferencia) < 0.01) {
+                box.className = 'difference-box zero';
+                box.textContent = '✅ El efectivo coincide con lo esperado';
+            } else if (diferencia > 0) {
+                box.className = 'difference-box positive';
+                box.textContent = `Sobrante: $${diferencia.toFixed(2)}`;
+            } else {
+                box.className = 'difference-box negative';
+                box.textContent = `Faltante: $${Math.abs(diferencia).toFixed(2)}`;
+            }
+
+            // Si hay transferencias pendientes, el botón sigue deshabilitado
+            if (resumen.pending_transfers > 0) {
+                document.getElementById('btnCerrar').disabled = true;
+            } else {
+                document.getElementById('btnCerrar').disabled = false;
+            }
+        }
+
+        function imprimirDesglose() {
+            if (!resumen) return;
+
+            const total = parseFloat(document.getElementById('desgloseTotal').textContent) || 0;
+            const contado = parseFloat(document.getElementById('contadoInput').value) || 0;
+            const diferencia = contado - resumen.current_balance;
+
+            const rows = DENOMINATIONS.map(denom => {
+                const input = document.getElementById(`denom_${denom}`);
+                if (!input) return null;
+                const qty = parseInt(input.value) || 0;
+                if (qty === 0) return null;
+                return { denom, qty, subtotal: denom * qty };
+            }).filter(r => r !== null);
+
+            const ventana = window.open('', '_blank');
+            ventana.document.write(`
+                <html>
+                <head>
+                    <title>Cierre de Turno - Desglose de Efectivo</title>
+                    <style>
+                        body { font-family: Arial; max-width: 600px; margin: 0 auto; padding: 20px; }
+                        h1 { text-align: center; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+                        th { background: #f0f0f0; }
+                        .total { font-weight: bold; text-align: right; margin-top: 10px; }
+                        .firma { margin-top: 50px; text-align: center; border-top: 1px solid #000; width: 200px; margin-left: auto; margin-right: auto; padding-top: 5px; }
+                    </style>
+                </head>
+                <body>
+                    <h1>🔒 Cierre de Turno - Desglose de Efectivo</h1>
+                    <p><strong>POS:</strong> ${resumen.pos_name}</p>
+                    <p><strong>Fecha:</strong> ${new Date().toLocaleString('es-ES')}</p>
+                    <p><strong>Cajero:</strong> ${resumen.cashier_name || '—'}</p>
+
+                    <table>
+                        <thead><tr><th>Denominación</th><th>Cantidad</th><th>Subtotal</th></tr></thead>
+                        <tbody>
+                            ${rows.map(r => `
+                                <tr>
+                                    <td>$${r.denom.toLocaleString('es-ES')}</td>
+                                    <td>${r.qty}</td>
+                                    <td>$${r.subtotal.toFixed(2)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                    <div class="total">Total desglosado: $${total.toFixed(2)}</div>
+                    <div class="total">Efectivo esperado: $${resumen.current_balance.toFixed(2)}</div>
+                    <div class="total">Diferencia: $${diferencia.toFixed(2)}</div>
+
+                    <div class="firma">Firma del cajero</div>
+                </body>
+                </html>
+            `);
+            ventana.document.close();
+            ventana.print();
+        }
+
+        async function confirmarCierre() {
+            if (!resumen) return;
+            const contado = parseFloat(document.getElementById('contadoInput').value) || 0;
+            const notas = document.getElementById('notasInput').value.trim();
+
+            if (!confirm('¿Estás seguro de cerrar el turno? Esta acción no se puede deshacer.')) return;
+
+            const btn = document.getElementById('btnCerrar');
+            btn.disabled = true;
+            btn.textContent = 'Cerrando...';
+
+            try {
+                const res = await apiFetch(`/cash/register/${resumen.pos_id}/close`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ counted_cash: contado, notes: notas }),
+                });
+                showToast(res.message, res.difference === 0 ? 'success' : 'warning');
+                setTimeout(() => window.location.href = '/panel', 2000);
+            } catch (e) {
+                showToast(e.message, 'error');
+                btn.disabled = false;
+                btn.textContent = 'Cerrar turno';
+            }
+        }
+
+        function showToast(msg, type) {
+            // Ya existe en sidebar.js, pero por si acaso
+            if (typeof window.showToast === 'function') {
+                window.showToast(msg, type);
+                return;
+            }
+            const t = document.createElement('div');
+            t.className = `toast toast-${type}`;
+            t.textContent = msg;
+            document.body.appendChild(t);
+            setTimeout(() => t.remove(), 3000);
+        }
+    </script>
+</body>
+</html>

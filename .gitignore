@@ -9,8 +9,9 @@ __pycache__/
 env/
 
 .env
-
-
+database/
+*.sqlite3
+*.db
 # === Distribución / build ===
 build/
 dist/
@@ -18,7 +19,7 @@ dist/
 *.egg
 .eggs/
 wheels/
-
+test/
 # === Django (si usas Django) ===
 *.log
 *.sqlite3

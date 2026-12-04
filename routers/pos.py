@@ -453,3 +453,6 @@ def delete_pos_location(
     pos.is_active = False
     db.commit()
     return {"message": f"POS '{pos.name}' desactivado"}
+
+
+

@@ -684,91 +684,58 @@ def update_warehouse_stock(
 
 
 #+++++++  transferir productos al pos ++++++++++++
-@router.post("/transfer", response_model=TransferWithDetails)
+@router.post("/transfer")
 def transfer_to_pos(
     transfer: TransferCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_warehouse_user)
+    current_user: User = Depends(get_warehouse_user),
 ):
-    
-    # Verificar que el producto existe y tiene inventario
+    # Validaciones
     product = db.query(Product).filter(Product.id == transfer.product_id).first()
     if not product:
-        raise HTTPException(status_code=404, detail="Product not found")
+        raise HTTPException(404, "Producto no encontrado")
     if not product.has_inventory:
-        raise HTTPException(status_code=400, detail="Product does not require inventory (is a service)")
-    
-        
-    # Verificar stock en almacén
+        raise HTTPException(400, "El producto no maneja inventario")
+
     warehouse_stock = db.query(WarehouseStock).filter(
         WarehouseStock.product_id == transfer.product_id
     ).first()
-    
-    
     if not warehouse_stock:
-        raise HTTPException(status_code=404, detail="Product not found in warehouse")
-    
+        raise HTTPException(404, "Producto no encontrado en almacén")
     if warehouse_stock.quantity < transfer.quantity:
-        raise HTTPException(
-            status_code=400, 
-            detail=f"Insufficient stock in warehouse. Available: {warehouse_stock.quantity}"
-        )
-    
-    # Verificar punto de venta
-    pos_location = db.query(POSLocation).filter(
-        POSLocation.id == transfer.pos_location_id
-    ).first()
-    
-    if not pos_location:
-        raise HTTPException(status_code=404, detail="POS location not found")
-    
+        raise HTTPException(400, f"Stock insuficiente en almacén. Disponible: {warehouse_stock.quantity}")
+
+    pos = db.query(POSLocation).filter(POSLocation.id == transfer.pos_location_id).first()
+    if not pos:
+        raise HTTPException(404, "POS no encontrado")
+
     # Crear transferencia
     db_transfer = TransferToPOS(
         warehouse_stock_id=warehouse_stock.id,
         pos_location_id=transfer.pos_location_id,
         product_id=transfer.product_id,
         quantity=transfer.quantity,
-        transferred_by=current_user.id
+        transferred_by=current_user.id,
+        status="pending",
     )
-    
-    # Actualizar stocks
+
+    # Restar del almacén
     warehouse_stock.quantity -= transfer.quantity
-    
-    # Actualizar o crear stock en POS
-    pos_stock = db.query(POSStock).filter(
-        POSStock.product_id == transfer.product_id,
-        POSStock.pos_location_id == transfer.pos_location_id
-    ).first()
-    
-    if pos_stock:
-        pos_stock.quantity += transfer.quantity
-    else:
-        pos_stock = POSStock(
-            product_id=transfer.product_id,
-            pos_location_id=transfer.pos_location_id,
-            quantity=transfer.quantity
-        )
-        db.add(pos_stock)
-    
+
     db.add(db_transfer)
     db.commit()
     db.refresh(db_transfer)
-    
-    # Obtener detalles completos para la respuesta
-    transfer_with_details = TransferWithDetails(
-        id=db_transfer.id,
-        product_id=db_transfer.product_id,
-        pos_location_id=db_transfer.pos_location_id,
-        quantity=db_transfer.quantity,
-        warehouse_stock_id=db_transfer.warehouse_stock_id,
-        transferred_by=db_transfer.transferred_by,
-        transfer_date=db_transfer.transfer_date,
-        status=db_transfer.status,
-        product=db_transfer.product,
-        pos_location=db_transfer.pos_location
-    )
-    
-    return transfer_with_details
+
+    # Devolver un diccionario simple (sin TransferWithDetails)
+    return {
+        "id": db_transfer.id,
+        "product_id": db_transfer.product_id,
+        "pos_location_id": db_transfer.pos_location_id,
+        "quantity": float(db_transfer.quantity),
+        "status": db_transfer.status,
+        "transfer_date": db_transfer.transfer_date.isoformat(),
+        "transferred_by": db_transfer.transferred_by,
+    }
 
 
 # ver reportes de tranferencias 
@@ -944,12 +911,94 @@ def read_transfers(
     return result
 
 
-
-
-
+from sqlalchemy import and_
 
 
 @router.get("/transfers/pending", response_model=List[TransferResponse])
+def read_pending_transfers(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    pending_only: bool = Query(False),  # Nuevo parámetro
+):
+    """
+    Devuelve las transferencias pendientes o completadas para el POS del cajero autenticado.
+    Solo accesible para CASHIER (para su propio POS) o ADMIN/WAREHOUSE.
+
+    Parámetros:
+        pending_only: Si es True, devuelve solo las transferencias pendientes. De lo contrario, todas las transferencias.
+    """
+  
+    if current_user.role == UserRole.CASHIER:
+        if not current_user.pos_location_id:
+            return []
+        
+        if pending_only:
+            # Filtrar solo transferencias pendientes para el POS del cajero
+            transfers = (
+                db.query(Transfer)
+                .options(
+                    joinedload(Transfer.items).joinedload(TransferItem.product),
+                    joinedload(Transfer.pos_location),
+                    joinedload(Transfer.sent_by),
+                )
+                .filter(
+                    and_(
+                        Transfer.pos_location_id == current_user.pos_location_id,
+                        Transfer.status == TransferStatus.PENDING.value,
+                    ),
+                )
+                .order_by(Transfer.sent_at.asc())
+                .all()
+            )
+        else:
+            # Filtrar todas las transferencias para el POS del cajero
+            transfers = (
+                db.query(Transfer)
+                .options(
+                    joinedload(Transfer.items).joinedload(TransferItem.product),
+                    joinedload(Transfer.pos_location),
+                    joinedload(Transfer.sent_by),
+                )
+                .filter(
+                    Transfer.pos_location_id == current_user.pos_location_id,
+                )
+                .order_by(Transfer.sent_at.asc())
+                .all()
+            )
+    else:
+        # Admin/warehouse ven todas las pendientes
+        if pending_only:
+            transfers = (
+                db.query(Transfer)
+                .options(
+                    joinedload(Transfer.items).joinedload(TransferItem.product),
+                    joinedload(Transfer.pos_location),
+                    joinedload(Transfer.sent_by),
+                )
+                .filter(
+                    Transfer.status == TransferStatus.PENDING.value,
+                )
+                .order_by(Transfer.sent_at.asc())
+                .all()
+            )
+        else:
+            transfers = (
+                db.query(Transfer)
+                .options(
+                    joinedload(Transfer.items).joinedload(TransferItem.product),
+                    joinedload(Transfer.pos_location),
+                    joinedload(Transfer.sent_by),
+                )
+                .order_by(Transfer.sent_at.asc())
+                .all()
+            )
+    print("devolviendo ", transfers)
+    return [_to_transfer_response(t) for t in transfers]
+
+
+
+
+'''@router.get("/transfers/pending", response_model=List[TransferResponse])
 def read_pending_transfers(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -998,7 +1047,7 @@ def read_pending_transfers(
     response = [_to_transfer_response(t) for t in transfers]
     print(f"✅ Respuesta generada: {len(response)} transferencias")
     print("="*60 + "\n")
-    return response
+    return response'''
 
 
 #  ====== Endpoint  transfer to pos =====================
@@ -1171,8 +1220,63 @@ def read_transfers_by_pos(
         )
         for t in transfers
     ] 
+    
+    
+    
+@router.post("/transfers/{transfer_id}/receive", response_model=TransferWithDetails)
+def receive_transfer(
+    transfer_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    transfer = db.query(TransferToPOS).filter(TransferToPOS.id == transfer_id).first()
+    if not transfer:
+        raise HTTPException(404, "Transferencia no encontrada")
+    if transfer.status != "pending":
+        raise HTTPException(400, f"La transferencia ya está en estado '{transfer.status}'")
 
-@router.post("/transfers/{transfer_id}/confirm", response_model=TransferWithDetails)
+    # Validar permisos: cashier del POS destino o admin
+    if current_user.role == UserRole.CASHIER:
+        if current_user.pos_location_id != transfer.pos_location_id:
+            raise HTTPException(403, "Solo el cajero del POS destino puede recibir")
+    elif current_user.role not in [UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER]:
+        raise HTTPException(403, "Sin permisos")
+
+    # SUMAR AL POS STOCK
+    pos_stock = db.query(POSStock).filter(
+        POSStock.pos_location_id == transfer.pos_location_id,
+        POSStock.product_id == transfer.product_id,
+    ).first()
+    if pos_stock:
+        pos_stock.quantity += transfer.quantity
+    else:
+        pos_stock = POSStock(
+            pos_location_id=transfer.pos_location_id,
+            product_id=transfer.product_id,
+            quantity=transfer.quantity,
+        )
+        db.add(pos_stock)
+
+    # Cambiar estado
+    transfer.status = "received"
+    db.commit()
+    db.refresh(transfer)
+
+    return TransferWithDetails(id=transfer.id,
+            product_id=transfer.product_id,
+            pos_location_id=transfer.pos_location_id,
+            quantity=transfer.quantity,
+            warehouse_stock_id=transfer.warehouse_stock_id,
+            transferred_by=transfer.transferred_by,
+            transfer_date=transfer.transfer_date,
+            status=transfer.status,
+            product=transfer.product,
+            pos_location=transfer.pos_location,
+            )
+
+
+
+'''@router.post("/transfers/{transfer_id}/confirm", response_model=TransferWithDetails)
 def confirm_transfer(
     transfer_id: int,
     db: Session = Depends(get_db),
@@ -1215,7 +1319,24 @@ def confirm_transfer(
         status=transfer.status,
         product=transfer.product,
         pos_location=transfer.pos_location,
-    )
+    )'''
+
+def _to_transfer_with_details(transfer: TransferToPOS) -> dict:
+    """Convierte una transferencia a un diccionario compatible con TransferWithDetails."""
+    return {
+        "id": transfer.id,
+        "product_id": transfer.product_id,
+        "pos_location_id": transfer.pos_location_id,
+        "quantity": float(transfer.quantity),
+        "warehouse_stock_id": transfer.warehouse_stock_id,
+        "transferred_by": transfer.transferred_by,
+        "transfer_date": transfer.transfer_date.isoformat(),
+        "status": transfer.status,
+        "product": transfer.product,      # objeto Product (SQLAlchemy)
+        "pos_location": transfer.pos_location,  # objeto POSLocation
+    }
+
+
 
 
 @router.post("/transfers/{transfer_id}/cancel", response_model=TransferWithDetails)
@@ -1225,14 +1346,17 @@ def cancel_transfer(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Cancela una transferencia pendiente y devuelve el stock al almacén.
-    Solo el cajero del POS destino o admin pueden cancelar.
+    Cancela una transferencia.
+    - Si está pendiente: devuelve el stock al almacén.
+    - Si está recibida: verifica que el POS tenga stock suficiente para devolver
+      la cantidad completa; si no, rechaza la cancelación.
     """
+    
+    
+    print("CANCELANDO TRANSACCION ")
     transfer = db.query(TransferToPOS).filter(TransferToPOS.id == transfer_id).first()
     if not transfer:
         raise HTTPException(404, "Transferencia no encontrada")
-    if transfer.status != "pending":
-        raise HTTPException(400, "Solo se pueden cancelar transferencias pendientes")
 
     # Validar permisos
     if current_user.role == UserRole.CASHIER:
@@ -1241,30 +1365,50 @@ def cancel_transfer(
     elif current_user.role not in [UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER]:
         raise HTTPException(403, "Sin permisos")
 
-    # Devolver stock al almacén
-    warehouse_stock = db.query(WarehouseStock).filter(
-        WarehouseStock.id == transfer.warehouse_stock_id
-    ).first()
-    if warehouse_stock:
-        warehouse_stock.quantity += transfer.quantity
+    # Caso 1: pendiente → devolver al almacén (sin tocar POS)
+    if transfer.status == "pending":
+        warehouse_stock = db.query(WarehouseStock).filter(
+            WarehouseStock.id == transfer.warehouse_stock_id
+        ).first()
+        if warehouse_stock:
+            warehouse_stock.quantity += transfer.quantity
+        transfer.status = "cancelled"
+        db.commit()
+        db.refresh(transfer)
+        return _to_transfer_with_details(transfer)
 
-    # Actualizar estado
-    transfer.status = "cancelled"
-    db.commit()
-    db.refresh(transfer)
+    # Caso 2: recibida → verificar stock en POS antes de devolver
+    elif transfer.status == "received":
+        pos_stock = db.query(POSStock).filter(
+            POSStock.pos_location_id == transfer.pos_location_id,
+            POSStock.product_id == transfer.product_id,
+        ).first()
 
-    return TransferWithDetails(
-        id=transfer.id,
-        product_id=transfer.product_id,
-        pos_location_id=transfer.pos_location_id,
-        quantity=transfer.quantity,
-        warehouse_stock_id=transfer.warehouse_stock_id,
-        transferred_by=transfer.transferred_by,
-        transfer_date=transfer.transfer_date,
-        status=transfer.status,
-        product=transfer.product,
-        pos_location=transfer.pos_location,
-    )
+        if not pos_stock or pos_stock.quantity < transfer.quantity:
+            disponible = pos_stock.quantity if pos_stock else 0
+            raise HTTPException(
+                400,
+                f"No se puede cancelar: el POS solo tiene {disponible} unidades "
+                f"de este producto, pero se necesitan {transfer.quantity} para "
+                f"devolver la transferencia completa. Si ya se vendió parte del "
+                f"producto, realiza una devolución manual."
+            )
+
+        # Restar del POS y sumar al almacén
+        pos_stock.quantity -= transfer.quantity
+        warehouse_stock = db.query(WarehouseStock).filter(
+            WarehouseStock.id == transfer.warehouse_stock_id
+        ).first()
+        if warehouse_stock:
+            warehouse_stock.quantity += transfer.quantity
+
+        transfer.status = "cancelled"
+        db.commit()
+        db.refresh(transfer)
+        return _to_transfer_with_details(transfer)
+
+    else:
+        raise HTTPException(400, f"La transferencia ya está en estado '{transfer.status}'")
 
 @router.get("/transfers/report/{pos_id}")
 def get_transfer_report(
@@ -1337,8 +1481,9 @@ def cancel_received_transfer(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Cancela una transferencia que ya fue recibida (revierte stock al almacén).
-    Solo el cajero del POS destino o admin/warehouse pueden cancelarla.
+    Cancela una transferencia que ya fue recibida.
+    Verifica que el POS tenga stock suficiente para devolver la cantidad completa.
+    Si ya se vendió parte del producto, rechaza la cancelación.
     """
     transfer = db.query(TransferToPOS).filter(TransferToPOS.id == transfer_id).first()
     if not transfer:
@@ -1353,6 +1498,22 @@ def cancel_received_transfer(
     elif current_user.role not in [UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER]:
         raise HTTPException(403, "Sin permisos")
 
+    # 🔍 VERIFICAR STOCK EN EL POS ANTES DE DEVOLVER
+    pos_stock = db.query(POSStock).filter(
+        POSStock.pos_location_id == transfer.pos_location_id,
+        POSStock.product_id == transfer.product_id
+    ).first()
+
+    if not pos_stock or pos_stock.quantity < transfer.quantity:
+        disponible = pos_stock.quantity if pos_stock else 0
+        raise HTTPException(
+            400,
+            f"No se puede cancelar: el POS solo tiene {disponible} unidades "
+            f"de este producto, pero se necesitan {transfer.quantity} para "
+            f"devolver la transferencia completa. Si ya se vendió parte del "
+            f"producto, realiza una devolución manual."
+        )
+
     # Revertir stock: devolver al almacén y restar del POS
     warehouse_stock = db.query(WarehouseStock).filter(
         WarehouseStock.id == transfer.warehouse_stock_id
@@ -1360,15 +1521,7 @@ def cancel_received_transfer(
     if warehouse_stock:
         warehouse_stock.quantity += transfer.quantity
 
-    pos_stock = db.query(POSStock).filter(
-        POSStock.pos_location_id == transfer.pos_location_id,
-        POSStock.product_id == transfer.product_id
-    ).first()
-    if pos_stock:
-        pos_stock.quantity -= transfer.quantity
-        # Si el stock queda negativo, lo ajustamos a 0 (o podrías lanzar error)
-        if pos_stock.quantity < 0:
-            pos_stock.quantity = 0
+    pos_stock.quantity -= transfer.quantity
 
     # Actualizar estado
     transfer.status = "cancelled"
@@ -1389,15 +1542,17 @@ def cancel_received_transfer(
     )
 
 
-
 # ==================== STOCK CONSOLIDADO ====================
-@router.post("/transfers/{transfer_id}/cancel", response_model=TransferResponse)
+'''@router.post("/transfers/{transfer_id}/cancel", response_model=TransferResponse)
 def cancel_transfer(
     transfer_id: int,
     reason: Optional[str] = Query(None, description="Motivo de la cancelación"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    
+    
+    print("LEJOS PERO RESPONDO :")
     transfer = _cargar_transfer_completa(db, transfer_id)
     if not transfer:
         raise HTTPException(404, "Transferencia no encontrada")
@@ -1432,96 +1587,14 @@ def cancel_transfer(
 
     db.commit()
     db.refresh(transfer)
-    return _to_transfer_response(_cargar_transfer_completa(db, transfer.id))
+    return _to_transfer_response(_cargar_transfer_completa(db, transfer.id))'''
 
 
 
 
 
 
-from sqlalchemy import and_
 
-
-@router.get("/transfers/pending_1", response_model=List[TransferResponse])
-def read_pending_transfers(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    pending_only: bool = Query(False),  # Nuevo parámetro
-):
-    """
-    Devuelve las transferencias pendientes o completadas para el POS del cajero autenticado.
-    Solo accesible para CASHIER (para su propio POS) o ADMIN/WAREHOUSE.
-
-    Parámetros:
-        pending_only: Si es True, devuelve solo las transferencias pendientes. De lo contrario, todas las transferencias.
-    """
-  
-    if current_user.role == UserRole.CASHIER:
-        if not current_user.pos_location_id:
-            return []
-        
-        if pending_only:
-            # Filtrar solo transferencias pendientes para el POS del cajero
-            transfers = (
-                db.query(Transfer)
-                .options(
-                    joinedload(Transfer.items).joinedload(TransferItem.product),
-                    joinedload(Transfer.pos_location),
-                    joinedload(Transfer.sent_by),
-                )
-                .filter(
-                    and_(
-                        Transfer.pos_location_id == current_user.pos_location_id,
-                        Transfer.status == TransferStatus.PENDING.value,
-                    ),
-                )
-                .order_by(Transfer.sent_at.asc())
-                .all()
-            )
-        else:
-            # Filtrar todas las transferencias para el POS del cajero
-            transfers = (
-                db.query(Transfer)
-                .options(
-                    joinedload(Transfer.items).joinedload(TransferItem.product),
-                    joinedload(Transfer.pos_location),
-                    joinedload(Transfer.sent_by),
-                )
-                .filter(
-                    Transfer.pos_location_id == current_user.pos_location_id,
-                )
-                .order_by(Transfer.sent_at.asc())
-                .all()
-            )
-    else:
-        # Admin/warehouse ven todas las pendientes
-        if pending_only:
-            transfers = (
-                db.query(Transfer)
-                .options(
-                    joinedload(Transfer.items).joinedload(TransferItem.product),
-                    joinedload(Transfer.pos_location),
-                    joinedload(Transfer.sent_by),
-                )
-                .filter(
-                    Transfer.status == TransferStatus.PENDING.value,
-                )
-                .order_by(Transfer.sent_at.asc())
-                .all()
-            )
-        else:
-            transfers = (
-                db.query(Transfer)
-                .options(
-                    joinedload(Transfer.items).joinedload(TransferItem.product),
-                    joinedload(Transfer.pos_location),
-                    joinedload(Transfer.sent_by),
-                )
-                .order_by(Transfer.sent_at.asc())
-                .all()
-            )
-    print("devolviendo ", transfers)
-    return [_to_transfer_response(t) for t in transfers]
 
 
 import csv

@@ -130,6 +130,15 @@ def page_proveedor_editar(proveedor_id: int):
 
 #POS
 # ========== POS LOCATIONS ==========
+@router.get("/pos/cierre-turno", include_in_schema=False)
+def page_cierre_turno():
+    return FileResponse("templates/pos/cierre_turno.html")
+
+@router.get("/pos/stock", include_in_schema=False)
+def page_pos_stock():
+    return FileResponse("templates/pos/stock.html")
+
+
 @router.get("/locations", include_in_schema=False)
 def page_pos_locations():
     return FileResponse("templates/pos/locations.html")
