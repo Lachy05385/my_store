@@ -14,7 +14,7 @@ from database.database import engine, Base, get_db
 from models.user_models import Base as UserBase
 from models.inventory_models import Base as InventoryBase
 from models.cash_models import Base as CashBase
-from models.relationships1 import *
+
 
 # Importar routers
 from routers import auth, users, categories, warehouse, pos, cash, suppliers, pages

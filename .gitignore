@@ -4,10 +4,11 @@ __pycache__/
 *$py.class
 *.pyc
 *.pyo
-
+check_bd.py
 # === Entornos virtuales ===
 env/
-
+alembic/
+alembic.ini
 .env
 database/
 *.sqlite3
@@ -20,12 +21,7 @@ dist/
 .eggs/
 wheels/
 test/
-# === Django (si usas Django) ===
-*.log
-*.sqlite3
-db.sqlite3
-
-
+*.db
 # === Variables sensibles ===
 .env
 .env.local

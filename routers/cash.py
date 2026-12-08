@@ -42,7 +42,39 @@ def get_cashier_only(current_user: User = Depends(get_current_user)):
     return current_user
 
 
+
 # ==================== CAJA REGISTRADORA ====================
+@router.get("/cash/registers", response_model=List[CashRegisterWithLocation])
+def read_cash_registers(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Lista todas las cajas registradoras.
+    - Admin y warehouse: pueden ver todas.
+    - Cashier: solo ve la de su POS.
+    """
+    if current_user.role == UserRole.CASHIER:
+        if not current_user.pos_location_id:
+            return []
+        registers = db.query(CashRegister).options(
+            joinedload(CashRegister.pos_location)
+        ).filter(CashRegister.pos_location_id == current_user.pos_location_id).all()
+    else:
+        registers = db.query(CashRegister).options(
+            joinedload(CashRegister.pos_location)
+        ).all()
+
+    return registers
+
+
+
+
+
+
+
+
+
 @router.get("/registers/summary")
 def get_registers_summary(
     db: Session = Depends(get_db),
@@ -86,52 +118,9 @@ from models.user_models import User, UserRole
 
 
 
-@router.get("/cash/registers", response_model=List[CashRegisterWithLocation])
-def read_cash_registers(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """
-    Lista todas las cajas registradoras.
-    - Admin y warehouse: pueden ver todas.
-    - Cashier: solo ve la de su POS.
-    """
-    if current_user.role == UserRole.CASHIER:
-        if not current_user.pos_location_id:
-            return []
-        registers = db.query(CashRegister).options(
-            joinedload(CashRegister.pos_location)
-        ).filter(CashRegister.pos_location_id == current_user.pos_location_id).all()
-    else:
-        registers = db.query(CashRegister).options(
-            joinedload(CashRegister.pos_location)
-        ).all()
-
-    return registers
 
 
-@router.get("/register/{pos_id}", response_model=CashRegisterWithLocation)
-def read_cash_register(
-    pos_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """
-    Ver la caja de un POS específico.
-    - Cashier: solo su POS.
-    - Admin y warehouse: cualquiera.
-    """
-    if current_user.role == UserRole.CASHIER and current_user.pos_location_id != pos_id:
-        raise HTTPException(403, "No tienes acceso a esta caja")
 
-    register = db.query(CashRegister).options(
-        joinedload(CashRegister.pos_location)
-    ).filter(CashRegister.pos_location_id == pos_id).first()
-
-    if not register:
-        raise HTTPException(404, "Caja registradora no encontrada")
-
-    return register
 
 
 # ==================== RETIROS DIRECTOS (solo admin/warehouse) ====================
@@ -235,6 +224,61 @@ def read_cash_withdrawals(
 
 # ==================== SOLICITUDES DE RETIRO ====================
 
+@router.get("/withdrawal-requests", response_model=List[CashWithdrawalRequestWithDetails])
+def read_withdrawal_requests(
+    status: Optional[str] = Query(None, description="pending, approved, rejected, completed"),
+    pos_location_id: Optional[int] = Query(None),
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Lista solicitudes de retiro.
+    - Cashier: solo las de su POS.
+    - Admin y warehouse: todas.
+    """
+    query = db.query(CashWithdrawalRequest).options(
+        joinedload(CashWithdrawalRequest.pos_location),   # Relación con POSLocation
+        joinedload(CashWithdrawalRequest.cashier),
+        joinedload(CashWithdrawalRequest.authorizer),
+    )
+
+    if current_user.role == UserRole.CASHIER:
+        if not current_user.pos_location_id:
+            return []
+        query = query.filter(
+            CashWithdrawalRequest.pos_location_id == current_user.pos_location_id
+        )
+    elif pos_location_id:
+        query = query.filter(CashWithdrawalRequest.pos_location_id == pos_location_id)
+
+    if status:
+        query = query.filter(CashWithdrawalRequest.status == status)
+
+    requests = query.order_by(CashWithdrawalRequest.request_date.desc()).offset(skip).limit(limit).all()
+
+    result = []
+    for r in requests:
+        result.append(CashWithdrawalRequestWithDetails(
+            id=r.id,
+            pos_location_id=r.pos_location_id,
+            amount=r.amount,
+            reason=r.reason,
+            cashier_id=r.cashier_id,
+            authorizer_id=r.authorizer_id,
+            status=r.status,
+            request_date=r.request_date,
+            authorized_date=r.authorized_date,
+            completed_date=r.completed_date,
+            rejection_reason=r.rejection_reason,
+            cashier_name=r.cashier.full_name,
+            authorizer_name=r.authorizer.full_name if r.authorizer else None,
+            pos_location_name=r.pos_location.name if r.pos_location else "",
+        ))
+
+    return result
+
 @router.post("/withdrawal-requests", response_model=CashWithdrawalRequestWithDetails)
 def create_withdrawal_request(
     data: CashWithdrawalRequestCreate,
@@ -242,23 +286,27 @@ def create_withdrawal_request(
     current_user: User = Depends(get_cashier_only),
 ):
     """
-    El cashier solicita un retiro para su POS.
+    El cajero solicita un retiro para su POS.
     """
+    # Validar que el cajero solo pueda solicitar para su propio POS
     if current_user.pos_location_id != data.pos_location_id:
         raise HTTPException(403, "Solo puedes solicitar retiros de tu propio POS")
 
+    # Verificar que la caja registradora existe
     cash_register = db.query(CashRegister).filter(
         CashRegister.pos_location_id == data.pos_location_id
     ).first()
     if not cash_register:
         raise HTTPException(404, "Caja registradora no encontrada")
 
+    # Verificar saldo suficiente
     if cash_register.current_balance < data.amount:
         raise HTTPException(
             400,
             f"Saldo insuficiente. Disponible: {cash_register.current_balance}"
         )
 
+    # Crear la solicitud
     request = CashWithdrawalRequest(
         pos_location_id=data.pos_location_id,
         cashier_id=current_user.id,
@@ -269,6 +317,9 @@ def create_withdrawal_request(
     db.add(request)
     db.commit()
     db.refresh(request)
+
+    # Obtener el nombre del POS
+    pos = db.query(POSLocation).filter(POSLocation.id == data.pos_location_id).first()
 
     return CashWithdrawalRequestWithDetails(
         id=request.id,
@@ -284,8 +335,15 @@ def create_withdrawal_request(
         rejection_reason=request.rejection_reason,
         cashier_name=current_user.full_name,
         authorizer_name=None,
-        pos_location_name=cash_register.pos_location.name,
+        pos_location_name=pos.name if pos else "",
     )
+
+
+
+
+
+
+
 
 
 @router.get("/withdrawal-requests", response_model=List[CashWithdrawalRequestWithDetails])
@@ -343,6 +401,83 @@ def read_withdrawal_requests(
 
     return result
 
+# solicitudes 
+
+@router.get("/register/{pos_id}/balance")
+def get_register_balance(
+    pos_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Devuelve el saldo actual de la caja (acumulado de días anteriores + ventas del día).
+    También incluye el desglose de ventas del día y retiros pendientes.
+    """
+    if current_user.role == UserRole.CASHIER and current_user.pos_location_id != pos_id:
+        raise HTTPException(403, "No tienes acceso a este POS")
+    if current_user.role not in [UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER, UserRole.CASHIER]:
+        raise HTTPException(403, "Sin permisos")
+
+    pos = db.query(POSLocation).filter(POSLocation.id == pos_id).first()
+    if not pos:
+        raise HTTPException(404, "POS no encontrado")
+
+    register = db.query(CashRegister).filter(CashRegister.pos_location_id == pos_id).first()
+    if not register:
+        raise HTTPException(404, "Caja registradora no encontrada")
+
+    # Ventas del día
+    from datetime import datetime, time
+    today = datetime.today().date()
+    start = datetime.combine(today, time.min)
+    end = datetime.combine(today, time.max)
+
+    sales_today = db.query(Sale).filter(
+        Sale.pos_location_id == pos_id,
+        Sale.sale_date >= start,
+        Sale.sale_date <= end,
+    ).all()
+
+    total_today = sum(float(s.total_amount) for s in sales_today)
+    cash_today = sum(float(s.cash_amount) for s in sales_today)
+    transfer_today = sum(float(s.transfer_amount) for s in sales_today)
+
+    # Retiros pendientes (solicitudes no completadas)
+    '''    pending_withdrawals = db.query(CashWithdrawalRequest).filter(
+        CashWithdrawalRequest.pos_location_id == pos_id,
+        CashWithdrawalRequest.status.in_(["pending", "approved"])
+    ).all()'''
+    
+    pending_withdrawals = db.query(CashWithdrawalRequest).filter(
+        CashWithdrawalRequest.pos_location_id == pos_id,
+        CashWithdrawalRequest.status == "pending"   # <-- solo pending
+    ).all()
+    
+
+    pending_amount = sum(float(w.amount) for w in pending_withdrawals)
+
+    return {
+        "pos_id": pos_id,
+        "pos_name": pos.name,
+        "current_balance": float(register.current_balance),
+        "sales_today": {
+            "total": total_today,
+            "cash": cash_today,
+            "transfer": transfer_today,
+            "count": len(sales_today),
+        },
+        "pending_withdrawals": {
+            "count": len(pending_withdrawals),
+            "amount": pending_amount,
+        },
+    }
+
+
+
+
+
+
+
 
 @router.put("/withdrawal-requests/{request_id}/authorize", response_model=CashWithdrawalRequestWithDetails)
 def authorize_withdrawal_request(
@@ -351,12 +486,12 @@ def authorize_withdrawal_request(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_admin_or_warehouse),
 ):
-    """
-    Admin o warehouse autorizan o rechazan una solicitud.
-    """
-    request = db.query(CashWithdrawalRequest).filter(
-        CashWithdrawalRequest.id == request_id
-    ).first()
+    request = db.query(CashWithdrawalRequest).options(
+        joinedload(CashWithdrawalRequest.pos_location),
+        joinedload(CashWithdrawalRequest.cashier),
+        joinedload(CashWithdrawalRequest.authorizer),
+    ).filter(CashWithdrawalRequest.id == request_id).first()
+
     if not request:
         raise HTTPException(404, "Solicitud no encontrada")
 
@@ -402,10 +537,14 @@ def authorize_withdrawal_request(
         authorized_date=request.authorized_date,
         completed_date=request.completed_date,
         rejection_reason=request.rejection_reason,
-        cashier_name=request.cashier.full_name,
+        cashier_name=request.cashier.full_name if request.cashier else "",
         authorizer_name=current_user.full_name,
-        pos_location_name=request.cash_register.pos_location.name if request.cash_register else "",
+        pos_location_name=request.pos_location.name if request.pos_location else "",
     )
+    
+    
+    
+    
     
     
 @router.get("/register/{pos_id}/summary")

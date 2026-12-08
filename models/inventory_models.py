@@ -200,7 +200,7 @@ class PurchaseItem(Base):
     __tablename__ = "purchase_items"
 
     id = Column(Integer, primary_key=True, index=True)
-    purchase_entry_id = Column(Numeric, ForeignKey("purchase_entries.id"), nullable=False)
+    purchase_entry_id = Column(Integer, ForeignKey("purchase_entries.id"), nullable=False)
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
     quantity = Column(Numeric, nullable=False)
     unit_price = Column(Float, nullable=False)

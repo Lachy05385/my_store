@@ -3,111 +3,83 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Retiros - MiPOS</title>
+    <title>💸 Retiros de Efectivo - MiPOS</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/pos.css">
     <style>
-        /* Estilos específicos de retiros */
-        .withdrawals-grid {
-            display: grid;
-            gap: 16px;
-        }
+        .container { max-width: 1000px; margin: 0 auto; padding: 30px 20px; }
+        .page-header { margin-bottom: 25px; }
+        .page-header h1 { color: var(--gray-900); font-size: 1.8em; }
+        .card { background: white; border-radius: var(--radius); padding: 25px; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); margin-bottom: 20px; }
+        .resumen-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .resumen-item { background: var(--gray-100); padding: 15px; border-radius: var(--radius-sm); }
+        .resumen-item .label { font-size: .7rem; color: var(--gray-600); text-transform: uppercase; font-weight: 700; margin-bottom: 4px; }
+        .resumen-item .value { font-size: 1.3rem; font-weight: 800; color: var(--gray-900); }
+        .resumen-item .value.success { color: var(--success); }
+        .resumen-item .value.info { color: var(--info); }
+        .resumen-item .value.warning { color: var(--warning); }
 
-        .withdrawal-card {
-            background: var(--white);
-            border-radius: var(--radius);
-            border: 1px solid var(--gray-200);
-            padding: 20px;
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: .9em; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,.3); }
+        .btn-secondary { background: var(--gray-200); color: var(--gray-800); }
+        .btn-secondary:hover { background: var(--gray-400); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #e53e3e; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #38a169; }
+        .btn-sm { padding: 6px 12px; font-size: .8em; border-radius: 6px; }
+
+        .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
+        .form-group label { font-weight: 700; color: var(--gray-900); font-size: .9em; }
+        .form-group input, .form-group textarea {
+            padding: 12px 16px; border: 2px solid var(--gray-200); border-radius: var(--radius-sm);
+            font-size: .95em; outline: none; background: white;
+        }
+        .form-group input:focus, .form-group textarea:focus { border-color: var(--primary); }
+
+        .table-container { background: white; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: var(--gray-100); padding: 14px 16px; text-align: left; font-weight: 700; color: var(--gray-700); font-size: .85em; text-transform: uppercase; }
+        td { padding: 14px 16px; border-top: 1px solid var(--gray-100); color: var(--gray-700); }
+        tr:hover td { background: var(--gray-100); }
+
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 10px; font-size: .75em; font-weight: 700; }
+        .badge-pending { background: #feebc8; color: #7b341e; }
+        .badge-approved { background: #c6f6d5; color: #22543d; }
+        .badge-rejected { background: #fed7d7; color: #742a2a; }
+        .badge-completed { background: #bee3f8; color: #2c5282; }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--gray-400); }
+        .loading { text-align: center; padding: 40px; color: var(--gray-500); }
+        .spinner { border: 3px solid var(--gray-200); border-top: 3px solid var(--primary); border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 10px; color: white; font-weight: 600; z-index: 9999; }
+        .toast-success { background: var(--success); }
+        .toast-error { background: var(--danger); }
+        .toast-warning { background: var(--warning); }
+
+        .filtros-bar {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            transition: var(--transition);
-        }
-
-        .withdrawal-card:hover {
-            box-shadow: var(--shadow-md);
-        }
-
-        .withdrawal-info h3 {
-            font-size: 1rem;
-            font-weight: 700;
-            color: var(--gray-900);
-            margin-bottom: 4px;
-        }
-
-        .withdrawal-meta {
-            font-size: .8rem;
-            color: var(--gray-600);
-            display: flex;
-            gap: 16px;
             flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
         }
-
-        .status-badge {
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: .75rem;
-            font-weight: 700;
-            text-transform: uppercase;
-        }
-
-        .status-pending { background: #fef3c7; color: #92400e; }
-        .status-approved { background: #d1fae5; color: #065f46; }
-        .status-rejected { background: #fee2e2; color: #991b1b; }
-        .status-completed { background: #dbeafe; color: #1e40af; }
-
-        .withdrawal-actions {
-            display: flex;
-            gap: 8px;
-        }
-
-        .new-request-card {
-            background: var(--white);
-            border-radius: var(--radius);
-            padding: 24px;
-            border: 1px solid var(--gray-200);
-            margin-bottom: 24px;
-        }
-
-        .new-request-form {
-            display: grid;
-            grid-template-columns: 1fr 1fr auto;
-            gap: 16px;
-            align-items: end;
-        }
-
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .form-group label {
-            font-size: .8rem;
-            font-weight: 700;
-            color: var(--gray-600);
-            text-transform: uppercase;
-            letter-spacing: .3px;
-        }
-
-        .form-group input {
-            padding: 10px 14px;
+        .filtros-bar select {
+            padding: 8px 12px;
             border: 2px solid var(--gray-200);
             border-radius: var(--radius-sm);
-            font-size: .95rem;
+            font-size: .9em;
             outline: none;
-            transition: var(--transition);
-            font-family: inherit;
         }
-
-        .form-group input:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(102,126,234,.1);
-        }
+        .filtros-bar select:focus { border-color: var(--primary); }
 
         @media (max-width: 768px) {
-            .new-request-form { grid-template-columns: 1fr; }
-            .withdrawal-card { flex-direction: column; align-items: flex-start; gap: 12px; }
+            .resumen-grid { grid-template-columns: 1fr; }
+            .container { padding: 20px; }
+            .filtros-bar { flex-direction: column; align-items: stretch; }
         }
     </style>
 </head>
@@ -117,52 +89,90 @@
         <div class="main-content">
             <div id="topbar-container" class="topbar"></div>
             <div class="content">
-                <!-- Stats -->
-                <div class="stats-grid">
-                    <div class="stat-card warning">
-                        <div class="stat-label">Pendientes</div>
-                        <div class="stat-value" id="statPending">—</div>
+                <div class="container">
+                    <div class="page-header">
+                        <h1 id="pageTitle">💸 Retiros de Efectivo</h1>
+                        <p id="pageSubtitle" style="color: var(--gray-500); margin-top: 8px;">Gestiona los retiros de efectivo.</p>
                     </div>
-                    <div class="stat-card success">
-                        <div class="stat-label">Aprobadas</div>
-                        <div class="stat-value" id="statApproved">—</div>
-                    </div>
-                    <div class="stat-card danger">
-                        <div class="stat-label">Rechazadas</div>
-                        <div class="stat-value" id="statRejected">—</div>
-                    </div>
-                </div>
 
-                <!-- Nueva solicitud (solo cashier) -->
-                <div class="new-request-card" id="newRequestCard" style="display:none;">
-                    <h2 style="font-size:1.1rem; margin-bottom:16px; font-weight:700;">💸 Solicitar retiro</h2>
-                    <form class="new-request-form" onsubmit="solicitarRetiro(event)">
-                        <div class="form-group">
-                            <label>Monto</label>
-                            <input type="number" id="requestAmount" min="0.01" step="0.01" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Motivo</label>
-                            <input type="text" id="requestReason" required maxlength="200" placeholder="Ej: Pago a proveedor">
-                        </div>
-                        <button type="submit" class="btn btn-primary">Solicitar</button>
-                    </form>
-                </div>
-
-                <!-- Lista de solicitudes -->
-                <div class="card">
-                    <div class="card-header">
-                        <h2 class="card-title">📋 Solicitudes de retiro</h2>
+                    <div id="loading" class="loading" style="display:none;">
+                        <div class="spinner"></div>
+                        <p>Cargando información...</p>
                     </div>
-                    <div class="card-body">
-                        <div id="loading" class="empty-state">
-                            <div class="icon">⏳</div>
-                            <h3>Cargando...</h3>
+
+                    <div id="contenido" style="display:none;">
+                        <!-- Resumen de caja (solo cajero) -->
+                        <div id="resumenCaja" class="card" style="display:none;">
+                            <h2 style="margin-bottom: 20px; font-size: 1.1em;">📊 Estado de la caja</h2>
+                            <div class="resumen-grid">
+                                <div class="resumen-item">
+                                    <div class="label">Saldo actual en caja</div>
+                                    <div class="value success" id="saldoActual">$0.00</div>
+                                </div>
+                                <div class="resumen-item">
+                                    <div class="label">Ventas del día (efectivo)</div>
+                                    <div class="value info" id="ventasEfectivo">$0.00</div>
+                                </div>
+                                <div class="resumen-item">
+                                    <div class="label">Retiros pendientes</div>
+                                    <div class="value warning" id="retirosPendientes">$0.00</div>
+                                </div>
+                            </div>
                         </div>
-                        <div class="withdrawals-grid" id="withdrawalsGrid" style="display:none;"></div>
-                        <div class="empty-state" id="emptyState" style="display:none;">
-                            <div class="icon">💸</div>
-                            <h3>No hay solicitudes</h3>
+
+                        <!-- Formulario de solicitud (solo cajero) -->
+                        <div id="formularioSolicitud" class="card" style="display:none;">
+                            <h2 style="margin-bottom: 20px; font-size: 1.1em;">📝 Solicitar retiro</h2>
+                            <div class="form-group">
+                                <label>Monto a retirar</label>
+                                <input type="number" id="montoInput" step="0.01" min="0.01">
+                            </div>
+                            <div class="form-group">
+                                <label>Motivo</label>
+                                <textarea id="motivoInput" rows="2" placeholder="Ej: Retiro para depósito bancario"></textarea>
+                            </div>
+                            <div style="display: flex; gap: 12px; justify-content: flex-end;">
+                                <button class="btn btn-primary" onclick="solicitarRetiro()">📤 Solicitar retiro</button>
+                            </div>
+                        </div>
+
+                        <!-- Historial de retiros -->
+                        <div class="card">
+                            <div class="filtros-bar">
+                                <h2 style="margin: 0; font-size: 1.1em;">📋 Historial de retiros</h2>
+                                <div style="display: flex; gap: 10px; align-items: center;">
+                                    <label for="filtroEstado" style="font-weight: 600; font-size: .9em;">Filtrar por estado:</label>
+                                    <select id="filtroEstado" onchange="cargarHistorial()">
+                                        <option value="">Todos</option>
+                                        <option value="pending">Pendientes</option>
+                                        <option value="approved">Aprobados</option>
+                                        <option value="rejected">Rechazados</option>
+                                        <option value="completed">Completados</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div id="historialContainer" class="table-container" style="display:none;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Fecha</th>
+                                            <th>Monto</th>
+                                            <th>Motivo</th>
+                                            <th>Estado</th>
+                                            <th>Autorizado por</th>
+                                            <th>Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody"></tbody>
+                                </table>
+                            </div>
+
+                            <div id="emptyState" class="empty-state" style="display:none;">
+                                <div class="icon">💸</div>
+                                <h3>No hay retiros registrados</h3>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -172,82 +182,117 @@
 
     <script src="/static/js/sidebar.js"></script>
     <script>
+        let posId = null;
         let currentUser = null;
+        let esAdmin = false;
 
         (async () => {
-            currentUser = await initLayout('💸 Retiros', 'Solicitudes de efectivo');
+            currentUser = await initLayout('💸 Retiros', 'Gestionar retiros de efectivo');
             if (!currentUser) return;
 
-            const rol = (currentUser.role || '').toUpperCase();
-            if (rol === 'CASHIER') {
-                document.getElementById('newRequestCard').style.display = 'block';
+            const rol = (currentUser.role || '').trim().toLowerCase();
+            esAdmin = rol === 'admin' || rol === 'warehouse_manager';
+            const esCajero = rol === 'cashier';
+
+            if (!esAdmin && !esCajero) {
+                showToast('No tienes permiso para ver esta página', 'error');
+                setTimeout(() => window.location.href = '/panel', 1500);
+                return;
             }
 
-            await cargarSolicitudes();
-        })();
-
-        async function cargarSolicitudes() {
-            document.getElementById('loading').style.display = 'block';
-            document.getElementById('withdrawalsGrid').style.display = 'none';
-            document.getElementById('emptyState').style.display = 'none';
-
-            try {
-                const solicitudes = await apiFetch('/cash/withdrawal-requests');
-
-                document.getElementById('loading').style.display = 'none';
-
-                // Stats
-                document.getElementById('statPending').textContent = solicitudes.filter(s => s.status === 'pending').length;
-                document.getElementById('statApproved').textContent = solicitudes.filter(s => s.status === 'approved').length;
-                document.getElementById('statRejected').textContent = solicitudes.filter(s => s.status === 'rejected').length;
-
-                if (!solicitudes.length) {
-                    document.getElementById('emptyState').style.display = 'block';
+            if (esCajero) {
+                posId = currentUser.pos_location_id;
+                if (!posId) {
+                    showToast('No tienes un POS asignado', 'error');
                     return;
                 }
+                document.getElementById('resumenCaja').style.display = 'block';
+                document.getElementById('formularioSolicitud').style.display = 'block';
+            } else {
+                document.getElementById('pageTitle').textContent = '💸 Retiros de Efectivo (Admin)';
+                document.getElementById('pageSubtitle').textContent = 'Revisa y autoriza los retiros de los cajeros.';
+            }
 
-                const rol = (currentUser.role || '').toUpperCase();
-                const puedeAutorizar = ['ADMIN', 'WAREHOUSE_MANAGER'].includes(rol);
+            await Promise.all([cargarSaldo(), cargarHistorial()]);
+        })();
 
-                document.getElementById('withdrawalsGrid').innerHTML = solicitudes.map(s => {
-                    const actions = [];
-                    if (puedeAutorizar && s.status === 'pending') {
-                        actions.push(`<button class="btn btn-success btn-sm" onclick="autorizar(${s.id}, 'approved')">✓ Aprobar</button>`);
-                        actions.push(`<button class="btn btn-danger btn-sm" onclick="autorizar(${s.id}, 'rejected')">✗ Rechazar</button>`);
-                    }
-
-                    return `
-                        <div class="withdrawal-card">
-                            <div class="withdrawal-info">
-                                <h3>$${s.amount.toFixed(2)} — ${escapeHtml(s.reason)}</h3>
-                                <div class="withdrawal-meta">
-                                    <span>👤 ${escapeHtml(s.cashier_name)}</span>
-                                    <span>🏪 ${escapeHtml(s.pos_location_name)}</span>
-                                    <span>📅 ${new Date(s.request_date).toLocaleString('es-ES')}</span>
-                                </div>
-                            </div>
-                            <div style="display:flex; gap:12px; align-items:center;">
-                                <span class="status-badge status-${s.status}">${s.status}</span>
-                                <div class="withdrawal-actions">${actions.join('')}</div>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-
-                document.getElementById('withdrawalsGrid').style.display = 'grid';
+        async function cargarSaldo() {
+            if (!posId) return;
+            try {
+                const data = await apiFetch(`/cash/register/${posId}/balance`);
+                document.getElementById('saldoActual').textContent = `$${data.current_balance.toFixed(2)}`;
+                document.getElementById('ventasEfectivo').textContent = `$${data.sales_today.cash.toFixed(2)}`;
+                document.getElementById('retirosPendientes').textContent = `$${data.pending_withdrawals.amount.toFixed(2)}`;
+                document.getElementById('contenido').style.display = 'block';
             } catch (e) {
+                showToast('Error al cargar saldo: ' + e.message, 'error');
                 document.getElementById('loading').style.display = 'none';
-                showToast(e.message, 'error');
             }
         }
 
-        async function solicitarRetiro(e) {
-            e.preventDefault();
-            const monto = parseFloat(document.getElementById('requestAmount').value);
-            const motivo = document.getElementById('requestReason').value.trim();
+        async function cargarHistorial() {
+            try {
+                const filtro = document.getElementById('filtroEstado').value;
+                let url = '/cash/withdrawal-requests';
+                if (filtro) url += `?status=${filtro}`;
 
-            if (!monto || monto <= 0 || !motivo) {
-                showToast('Completa todos los campos correctamente', 'error');
+                const retiros = await apiFetch(url);
+                const container = document.getElementById('historialContainer');
+                const tbody = document.getElementById('tbody');
+                const empty = document.getElementById('emptyState');
+
+                if (!retiros || !retiros.length) {
+                    container.style.display = 'none';
+                    empty.style.display = 'block';
+                    document.getElementById('contenido').style.display = 'block';
+                    return;
+                }
+
+                tbody.innerHTML = retiros.map(r => {
+                    const badgeClass = r.status === 'pending' ? 'badge-pending' :
+                                      r.status === 'approved' ? 'badge-approved' :
+                                      r.status === 'rejected' ? 'badge-rejected' : 'badge-completed';
+
+                    // Botones de acción para admin (si está pendiente)
+                    const acciones = (esAdmin && r.status === 'pending') ? `
+                        <div style="display: flex; gap: 6px;">
+                            <button class="btn btn-success btn-sm" onclick="autorizarRetiro(${r.id}, 'approved')">✓ Aprobar</button>
+                            <button class="btn btn-danger btn-sm" onclick="autorizarRetiro(${r.id}, 'rejected')">✗ Rechazar</button>
+                        </div>
+                    ` : '—';
+
+                    return `
+                        <tr>
+                            <td>#${r.id}</td>
+                            <td>${new Date(r.request_date).toLocaleString('es-ES')}</td>
+                            <td><strong>$${Number(r.amount).toFixed(2)}</strong></td>
+                            <td>${escapeHtml(r.reason)}</td>
+                            <td><span class="badge ${badgeClass}">${r.status}</span></td>
+                            <td>${r.authorizer_name || '—'}</td>
+                            <td>${acciones}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                container.style.display = 'block';
+                empty.style.display = 'none';
+                document.getElementById('contenido').style.display = 'block';
+            } catch (e) {
+                console.warn('Error al cargar historial:', e.message);
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        async function solicitarRetiro() {
+            const monto = parseFloat(document.getElementById('montoInput').value) || 0;
+            const motivo = document.getElementById('motivoInput').value.trim();
+
+            if (monto <= 0) {
+                showToast('Ingresa un monto válido', 'warning');
+                return;
+            }
+            if (!motivo) {
+                showToast('Ingresa un motivo', 'warning');
                 return;
             }
 
@@ -256,21 +301,21 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        pos_location_id: currentUser.pos_location_id,
+                        pos_location_id: posId,
                         amount: monto,
                         reason: motivo,
                     }),
                 });
-                showToast('Solicitud creada correctamente', 'success');
-                document.getElementById('requestAmount').value = '';
-                document.getElementById('requestReason').value = '';
-                await cargarSolicitudes();
+                showToast('Solicitud de retiro creada', 'success');
+                document.getElementById('montoInput').value = '';
+                document.getElementById('motivoInput').value = '';
+                await Promise.all([cargarSaldo(), cargarHistorial()]);
             } catch (e) {
                 showToast(e.message, 'error');
             }
         }
 
-        async function autorizar(requestId, status) {
+        async function autorizarRetiro(requestId, status) {
             const accion = status === 'approved' ? 'aprobar' : 'rechazar';
             if (!confirm(`¿Estás seguro de ${accion} esta solicitud?`)) return;
 
@@ -286,7 +331,7 @@
                     body: JSON.stringify({ status, rejection_reason }),
                 });
                 showToast(`Solicitud ${accion}da correctamente`, 'success');
-                await cargarSolicitudes();
+                await Promise.all([cargarSaldo(), cargarHistorial()]);
             } catch (e) {
                 showToast(e.message, 'error');
             }

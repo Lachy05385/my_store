@@ -21,7 +21,11 @@ const Sidebar = {
                 { href: '/locations', icon: '🏪', label: 'Gestionar POS' },
                 { href: '/transferencias', icon: '🔄', label: 'Transferencias' },
                 { href: '/cash/registers', icon: '💰', label: 'Cajas' },
-                { href: '/cash/withdrawal-requests', icon: '💸', label: 'Retiros' },
+                { href: '/pos/withdrawal-requests', icon: '💸', label: 'Mis Retiros' },
+                { href: '/cash/withdrawal-requests/approve', icon: '🔐', label: 'Autorizar Retiros' },
+                
+                
+         
             ]},
         ],
         WAREHOUSE_MANAGER: [
@@ -32,6 +36,8 @@ const Sidebar = {
                 { href: '/inventario/entradas', icon: '📥', label: 'Entradas' },
                 { href: '/proveedores', icon: '🏢', label: 'Proveedores' },
                 { href: '/inventario/conduces', icon: '🖨️', label: 'Conduces' },
+                { href: '/cash/withdrawal-requests/approve', icon: '🔐', label: 'Autorizar Retiros' },  
+                
                  
                
             ]},
@@ -52,7 +58,8 @@ const Sidebar = {
                 { href: '/pos/transferencias', icon: '🔄', label: 'Transferencias pos' },
                 { href: '/pos/stock', icon: '📦', label: 'Consultar Stock' },
                 { href: '/pos/cierre-turno', icon: '🔒', label: 'Cierre de turno' },  
-                { href: '/cash/withdrawal-requests', icon: '💸', label: 'Mis Retiros' },
+                { href: '/pos/withdrawal-requests', icon: '💸', label: 'Mis Retiros' },
+                           
             ]},
             /*{ section: 'Transferencias', links: [
                 { href: '/pos/transferencias', icon: '🔄', label: 'Transferencias' },

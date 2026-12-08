@@ -2,6 +2,7 @@ from sqlalchemy import Column, Integer, Float, String, DateTime, ForeignKey, Tex
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from database.database import Base
+from datetime import datetime,timedelta
 
 class Sale(Base):
     __tablename__ = "sales"
@@ -54,7 +55,7 @@ class CashRegister(Base):
     # COMENTAR relaciones
     pos_location = relationship("POSLocation", back_populates="cash_registers")
     
-    # withdrawals = relationship("CashWithdrawal", back_populates="cash_register")
+    withdrawals = relationship("CashWithdrawal", back_populates="cash_register")
 
 class CashWithdrawal(Base):
     __tablename__ = "cash_withdrawals"
@@ -67,10 +68,10 @@ class CashWithdrawal(Base):
     withdrawal_date = Column(DateTime(timezone=True), server_default=func.now())
     
     # COMENTAR relaciones
-    # cash_register = relationship("CashRegister", back_populates="withdrawals")
-    # user = relationship("User", back_populates="cash_withdrawals")
+    cash_register = relationship("CashRegister", back_populates="withdrawals")
+    user = relationship("User", back_populates="cash_withdrawals")
 
-class CashWithdrawalRequest(Base):
+'''class CashWithdrawalRequest(Base):
     __tablename__ = "cash_withdrawal_requests"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -86,6 +87,29 @@ class CashWithdrawalRequest(Base):
     rejection_reason = Column(Text, nullable=True)
     
     # COMENTAR relaciones
-    # pos_location = relationship("POSLocation")
-    # cashier = relationship("User", foreign_keys=[cashier_id])
-    # authorizer = relationship("User", foreign_keys=[authorizer_id])
+    pos_location = relationship("POSLocation")
+    cashier = relationship("User", foreign_keys=[cashier_id])
+    authorizer = relationship("User", foreign_keys=[authorizer_id])'''
+    
+    
+class CashWithdrawalRequest(Base):
+    __tablename__ = "cash_withdrawal_requests"
+
+    id = Column(Integer, primary_key=True, index=True)
+    pos_location_id = Column(Integer, ForeignKey("pos_locations.id"), nullable=False)
+    cashier_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    amount = Column(Float, nullable=False)
+    reason = Column(String(255), nullable=False)
+    status = Column(String(20), default="pending")
+    request_date = Column(DateTime(timezone=True), server_default=func.now())
+    #request_date = Column(DateTime, default=DateTime,utc.now)
+    authorized_date = Column(DateTime, nullable=True)
+    completed_date = Column(DateTime, nullable=True)
+    rejection_reason = Column(String(255), nullable=True)
+    authorizer_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+
+    pos_location = relationship("POSLocation")
+    cashier = relationship("User", foreign_keys=[cashier_id])
+    authorizer = relationship("User", foreign_keys=[authorizer_id])
+    
+    

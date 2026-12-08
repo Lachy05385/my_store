@@ -97,9 +97,10 @@ class CashRegisterBase(BaseModel):
     current_balance: float
 
 
-class CashRegisterCreate(CashRegisterBase):
-    pass
-
+class CashWithdrawalRequestCreate(BaseModel):
+    pos_location_id: int
+    amount: float
+    reason: str
 
 class CashRegisterUpdate(BaseModel):
     current_balance: Optional[float] = None

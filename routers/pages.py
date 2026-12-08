@@ -70,7 +70,13 @@ def page_pos_transferencias():
 def page_pos_historial():
     return FileResponse("templates/pos/historial.html")
 
-@router.get("/cash/withdrawal-requests", include_in_schema=False)
+
+
+@router.get("/cash/withdrawal-requests/approve", include_in_schema=False)
+def page_cash_withdrawal_requests_approve():
+    return FileResponse("templates/cash/retiros_approve.html")
+
+@router.get("/pos/withdrawal-requests", include_in_schema=False)
 def page_cash_withdrawal_requests():
     return FileResponse("templates/pos/retiros.html")
 

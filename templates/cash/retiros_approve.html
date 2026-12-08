@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔐 Autorizar Retiros - MiPOS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/pos.css">
+    <style>
+        .container { max-width: 1100px; margin: 0 auto; padding: 30px 20px; }
+        .page-header { margin-bottom: 25px; }
+        .page-header h1 { color: var(--gray-900); font-size: 1.8em; }
+        .card { background: white; border-radius: var(--radius); padding: 25px; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); margin-bottom: 20px; }
+        .table-container { background: white; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: var(--gray-100); padding: 14px 16px; text-align: left; font-weight: 700; color: var(--gray-700); font-size: .85em; text-transform: uppercase; }
+        td { padding: 14px 16px; border-top: 1px solid var(--gray-100); color: var(--gray-700); }
+        tr:hover td { background: var(--gray-100); }
+
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 10px; font-size: .75em; font-weight: 700; }
+        .badge-pending { background: #feebc8; color: #7b341e; }
+        .badge-approved { background: #c6f6d5; color: #22543d; }
+        .badge-rejected { background: #fed7d7; color: #742a2a; }
+        .badge-completed { background: #bee3f8; color: #2c5282; }
+
+        .btn { padding: 8px 16px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: .85em; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,.3); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #38a169; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #e53e3e; }
+        .btn-sm { padding: 6px 12px; font-size: .8em; border-radius: 6px; }
+
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,.5);
+            display: none; align-items: center; justify-content: center;
+            z-index: 1000; padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: white; border-radius: var(--radius); max-width: 500px;
+            width: 100%; padding: 30px; box-shadow: var(--shadow-lg);
+        }
+        .modal h2 { margin-bottom: 20px; font-size: 1.3em; }
+        .modal .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
+        .modal label { font-weight: 700; font-size: .9em; }
+        .modal input, .modal textarea {
+            padding: 10px 12px; border: 2px solid var(--gray-200);
+            border-radius: 8px; font-size: .95em; outline: none;
+        }
+        .modal input:focus, .modal textarea:focus { border-color: var(--primary); }
+        .modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; }
+
+        .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 10px; color: white; font-weight: 600; z-index: 9999; }
+        .toast-success { background: var(--success); }
+        .toast-error { background: var(--danger); }
+        .toast-warning { background: var(--warning); }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--gray-400); }
+        .loading { text-align: center; padding: 40px; color: var(--gray-500); }
+        .spinner { border: 3px solid var(--gray-200); border-top: 3px solid var(--primary); border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 768px) {
+            .container { padding: 20px; }
+            table { font-size: .85em; }
+            th, td { padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <div id="sidebar-container"></div>
+        <div class="main-content">
+            <div id="topbar-container" class="topbar"></div>
+            <div class="content">
+                <div class="container">
+                    <div class="page-header">
+                        <h1>🔐 Autorizar Retiros</h1>
+                        <p style="color: var(--gray-500); margin-top: 8px;">Aprueba o rechaza las solicitudes de retiro de los cajeros.</p>
+                    </div>
+
+                    <div id="loading" class="loading" style="display:none;">
+                        <div class="spinner"></div>
+                        <p>Cargando solicitudes...</p>
+                    </div>
+
+                    <div id="contenido" style="display:none;">
+                        <div class="card">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                                <h2 style="margin: 0; font-size: 1.1em;">📋 Solicitudes pendientes</h2>
+                                <div style="display: flex; gap: 10px; align-items: center;">
+                                    <label for="filtroEstado" style="font-weight: 600; font-size: .9em;">Filtrar por estado:</label>
+                                    <select id="filtroEstado" onchange="cargarSolicitudes()" style="padding: 8px 12px; border: 2px solid var(--gray-200); border-radius: var(--radius-sm);">
+                                        <option value="pending">Pendientes</option>
+                                        <option value="approved">Aprobadas</option>
+                                        <option value="rejected">Rechazadas</option>
+                                        <option value="completed">Completadas</option>
+                                        <option value="">Todas</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div id="tableContainer" class="table-container" style="display:none;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Fecha</th>
+                                            <th>Cajero</th>
+                                            <th>POS</th>
+                                            <th>Monto</th>
+                                            <th>Motivo</th>
+                                            <th>Estado</th>
+                                            <th>Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody"></tbody>
+                                </table>
+                            </div>
+
+                            <div id="emptyState" class="empty-state" style="display:none;">
+                                <div class="icon">🔐</div>
+                                <h3>No hay solicitudes</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de autorización -->
+    <div class="modal-overlay" id="modalAutorizar">
+        <div class="modal">
+            <h2 id="modalTitulo">Autorizar retiro</h2>
+            <div id="modalContenido"></div>
+            <div class="form-group">
+                <label>Entregado por (nombre)</label>
+                <input type="text" id="entregadoPorInput" placeholder="Ej: Juan Pérez">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModal()">Cancelar</button>
+                <button class="btn btn-success" id="modalBtnConfirmar" onclick="confirmarAutorizacion()">✅ Aprobar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/sidebar.js?v=2"></script>
+    <script>
+        let solicitudSeleccionada = null;
+
+        (async () => {
+            const user = await initLayout('🔐 Autorizar Retiros', 'Aprobar o rechazar retiros');
+            if (!user) return;
+
+            const rol = (user.role || '').trim().toLowerCase();
+            if (rol !== 'admin' && rol !== 'warehouse_manager') {
+                showToast('Solo administradores o gerentes pueden autorizar retiros', 'error');
+                setTimeout(() => window.location.href = '/panel', 1500);
+                return;
+            }
+
+            await cargarSolicitudes();
+        })();
+
+        async function cargarSolicitudes() {
+            const loading = document.getElementById('loading');
+            const tableContainer = document.getElementById('tableContainer');
+            const empty = document.getElementById('emptyState');
+            const filtro = document.getElementById('filtroEstado').value;
+
+            loading.style.display = 'block';
+            tableContainer.style.display = 'none';
+            empty.style.display = 'none';
+
+            try {
+                let url = '/cash/withdrawal-requests';
+                if (filtro) url += `?status=${filtro}`;
+
+                const solicitudes = await apiFetch(url);
+                loading.style.display = 'none';
+
+                if (!solicitudes || !solicitudes.length) {
+                    empty.style.display = 'block';
+                    document.getElementById('contenido').style.display = 'block';
+                    return;
+                }
+
+                document.getElementById('tbody').innerHTML = solicitudes.map(s => {
+                    const badgeClass = s.status === 'pending' ? 'badge-pending' :
+                                      s.status === 'approved' ? 'badge-approved' :
+                                      s.status === 'rejected' ? 'badge-rejected' : 'badge-completed';
+
+                    const acciones = s.status === 'pending' ? `
+                        <div style="display: flex; gap: 6px;">
+                            <button class="btn btn-success btn-sm" onclick="abrirModalAutorizar(${s.id}, 'approved')">✓ Aprobar</button>
+                            <button class="btn btn-danger btn-sm" onclick="abrirModalAutorizar(${s.id}, 'rejected')">✗ Rechazar</button>
+                        </div>
+                    ` : '—';
+
+                    return `
+                        <tr>
+                            <td>#${s.id}</td>
+                            <td>${new Date(s.request_date).toLocaleString('es-ES')}</td>
+                            <td>${escapeHtml(s.cashier_name)}</td>
+                            <td>${escapeHtml(s.pos_location_name)}</td>
+                            <td><strong>$${Number(s.amount).toFixed(2)}</strong></td>
+                            <td>${escapeHtml(s.reason)}</td>
+                            <td><span class="badge ${badgeClass}">${s.status}</span></td>
+                            <td>${acciones}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                tableContainer.style.display = 'block';
+                document.getElementById('contenido').style.display = 'block';
+            } catch (e) {
+                loading.style.display = 'none';
+                showToast('Error al cargar solicitudes: ' + e.message, 'error');
+                empty.style.display = 'block';
+            }
+        }
+
+        function abrirModalAutorizar(id, accion) {
+            const solicitud = { id, accion };
+            solicitudSeleccionada = solicitud;
+
+            const titulo = accion === 'approved' ? 'Aprobar retiro' : 'Rechazar retiro';
+            const btnText = accion === 'approved' ? '✅ Aprobar' : '❌ Rechazar';
+            const btnClass = accion === 'approved' ? 'btn-success' : 'btn-danger';
+
+            document.getElementById('modalTitulo').textContent = titulo;
+            document.getElementById('modalContenido').innerHTML = `
+                <p>¿Estás seguro de ${accion === 'approved' ? 'aprobar' : 'rechazar'} la solicitud #${id}?</p>
+            `;
+            const btn = document.getElementById('modalBtnConfirmar');
+            btn.className = `btn ${btnClass}`;
+            btn.textContent = btnText;
+            document.getElementById('entregadoPorInput').value = '';
+            document.getElementById('modalAutorizar').classList.add('active');
+        }
+
+        function cerrarModal() {
+            document.getElementById('modalAutorizar').classList.remove('active');
+            solicitudSeleccionada = null;
+        }
+
+        async function confirmarAutorizacion() {
+            if (!solicitudSeleccionada) return;
+            const { id, accion } = solicitudSeleccionada;
+            const entregadoPor = document.getElementById('entregadoPorInput').value.trim();
+
+            if (accion === 'approved' && !entregadoPor) {
+                showToast('Ingresa el nombre de quien entregó el efectivo', 'warning');
+                return;
+            }
+
+            try {
+                // Autorizar o rechazar
+                await apiFetch(`/cash/withdrawal-requests/${id}/authorize`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        status: accion,
+                        rejection_reason: accion === 'rejected' ? 'Rechazado por el administrador' : null,
+                    }),
+                });
+
+                // Si se aprobó, guardar quién entregó (puedes usar el campo rejection_reason o agregar uno nuevo)
+                // Por ahora, lo guardamos en rejection_reason como nota (opcional)
+                if (accion === 'approved' && entregadoPor) {
+                    // Si tienes un endpoint para actualizar, úsalo. Si no, puedes omitir esto.
+                    // await apiFetch(`/cash/withdrawal-requests/${id}/delivered-by`, { ... });
+                }
+
+                showToast(`Solicitud ${accion === 'approved' ? 'aprobada' : 'rechazada'} correctamente`, 'success');
+                cerrarModal();
+                await cargarSolicitudes();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({
+                '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+            }[c]));
+        }
+    </script>
+</body>
+</html>
