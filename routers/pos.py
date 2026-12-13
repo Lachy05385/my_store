@@ -100,6 +100,40 @@ def read_pos_stock(
 
 from decimal import Decimal
 
+# OBTENER SEREVICIOS EN POS 
+@router.get("/{pos_id}/services")
+def get_pos_services(
+    pos_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Devuelve los productos que no manejan inventario (servicios) para vender en el POS.
+    """
+    # Validar permisos
+    if current_user.role == UserRole.CASHIER and current_user.pos_location_id != pos_id:
+        raise HTTPException(403, "No tienes acceso a este POS")
+    if current_user.role not in [UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER, UserRole.CASHIER]:
+        raise HTTPException(403, "Sin permisos")
+
+    # Obtener productos sin inventario
+    services = db.query(Product).filter(Product.has_inventory == False).all()
+
+    return [
+        {
+            "id": p.id,
+            "name": p.name,
+            "sku": p.sku,
+            "price": float(p.price) if p.price else 0,
+            "has_inventory": False,
+        }
+        for p in services
+    ]
+
+
+
+
+
 @router.post("/{pos_id}/sale", response_model=SaleResponse)
 def create_sale(
     pos_id: int,

@@ -526,10 +526,18 @@
 
         // ========== CARGAR PRODUCTOS ==========
         async function cargarStockPOS() {
+            console.log('posId en cargarStockPOS:', posId);
             try {
+                // Obtener stock del POS (productos con inventario)
                 const stock = await apiFetch(`/pos/${posId}/stock`);
                 console.log('Stock recibido:', stock);
-                productos = stock
+
+                // Obtener servicios (productos sin inventario)
+                const servicios = await apiFetch(`/pos/${posId}/services`);
+                console.log('Servicios recibidos:', servicios);
+
+                // Mapear productos con stock > 0
+                const productosConStock = stock
                     .filter(s => Number(s.quantity) > 0)
                     .map(s => ({
                         id: s.product_id,
@@ -537,8 +545,23 @@
                         sku: s.product?.sku || '',
                         price: parseFloat(s.product?.price || 0),
                         stock: parseFloat(s.quantity),
+                        has_inventory: true,
                     }));
-                    console.log('Productos mapeados:', productos);
+
+                // Mapear servicios
+                const serviciosMapeados = servicios.map(s => ({
+                    id: s.id,
+                    name: s.name,
+                    sku: s.sku || '',
+                    price: parseFloat(s.price || 0),
+                    stock: Infinity,
+                    has_inventory: false,
+                }));
+
+                // Combinar
+                productos = [...productosConStock, ...serviciosMapeados];
+
+                console.log('Productos combinados:', productos);
                 renderProductos();
             } catch (e) {
                 console.error('Error cargando stock:', e);
@@ -728,7 +751,9 @@
                     <div class="nombre">${escapeHtml(p.name)}</div>
                     <div class="sku">${escapeHtml(p.sku)}</div>
                     <div class="precio">$${p.price.toFixed(2)}</div>
-                    <div class="stock">Stock: ${formatQuantity(p.stock)}</div>
+                    <div class="stock">
+                        ${p.has_inventory ? `Stock: ${formatQuantity(p.stock)}` : 'Servicio'}
+                    </div>
                 </div>
             `).join('');
         }
@@ -742,9 +767,15 @@
             const producto = productos.find(p => p.id === productId);
             if (!producto) return;
 
+            // Si el producto no lleva inventario, no validar stock
+            if (producto.has_inventory && producto.stock <= 0) {
+                showToast('Producto sin stock', 'warning');
+                return;
+            }
+
             const existente = carrito.find(c => c.product_id === productId);
             if (existente) {
-                if (existente.quantity >= producto.stock) {
+                if (producto.has_inventory && existente.quantity >= producto.stock) {
                     showToast(`Stock máximo: ${producto.stock}`, 'warning');
                     return;
                 }
@@ -755,6 +786,7 @@
                     name: producto.name,
                     price: producto.price,
                     stock: producto.stock,
+                    has_inventory: producto.has_inventory,
                     quantity: 1,
                 });
             }
@@ -765,9 +797,14 @@
             const item = carrito.find(c => c.product_id === productId);
             if (!item) return;
             const nueva = item.quantity + delta;
-            if (nueva <= 0) carrito = carrito.filter(c => c.product_id !== productId);
-            else if (nueva > item.stock) { showToast(`Stock máximo: ${item.stock}`, 'warning'); return; }
-            else item.quantity = nueva;
+            if (nueva <= 0) {
+                carrito = carrito.filter(c => c.product_id !== productId);
+            } else if (item.has_inventory && nueva > item.stock) {
+                showToast(`Stock máximo: ${item.stock}`, 'warning');
+                return;
+            } else {
+                item.quantity = nueva;
+            }
             renderCarrito();
         }
 
