@@ -258,7 +258,8 @@
                         <div style="display: flex; gap: 6px;">
                             <button class="btn btn-success btn-sm" onclick="autorizarRetiro(${r.id}, 'approved')">✓ Aprobar</button>
                             <button class="btn btn-danger btn-sm" onclick="autorizarRetiro(${r.id}, 'rejected')">✗ Rechazar</button>
-                        </div>
+                            
+                            </div>
                     ` : '—';
 
                     return `
@@ -282,6 +283,8 @@
                 document.getElementById('loading').style.display = 'none';
             }
         }
+
+
 
         async function solicitarRetiro() {
             const monto = parseFloat(document.getElementById('montoInput').value) || 0;
@@ -314,7 +317,18 @@
                 showToast(e.message, 'error');
             }
         }
-
+        async function cancelarSolicitud(id) {
+            if (!confirm('¿Cancelar esta solicitud de retiro?')) return;
+            try {
+                await apiFetch(`/cash/withdrawal-requests/${id}`, {
+                    method: 'DELETE',
+                });
+                showToast('Solicitud cancelada', 'success');
+                await cargarHistorial();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
         async function autorizarRetiro(requestId, status) {
             const accion = status === 'approved' ? 'aprobar' : 'rechazar';
             if (!confirm(`¿Estás seguro de ${accion} esta solicitud?`)) return;

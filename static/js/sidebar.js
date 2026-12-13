@@ -12,6 +12,8 @@ const Sidebar = {
                 { href: '/inventario/stock', icon: '📊', label: 'Stock Almacén' },
                 { href: '/inventario/stock/consolidado', icon: '📈', label: 'Stock Consolidado' },
                 { href: '/inventario/conduces', icon: '🖨️', label: 'Conduces' },
+                { href: '/cash/admin/dashboard', icon: '📊', label: 'Dashboard' },
+
             ]},
             { section: 'Compras', links: [
                 { href: '/inventario/entradas', icon: '📥', label: 'Entradas' },
@@ -22,7 +24,9 @@ const Sidebar = {
                 { href: '/transferencias', icon: '🔄', label: 'Transferencias' },
                 { href: '/cash/registers', icon: '💰', label: 'Cajas' },
                 { href: '/pos/withdrawal-requests', icon: '💸', label: 'Mis Retiros' },
+                { href: '/pos/conteo-fisico', icon: '📋', label: 'Conteo Físico' },
                 { href: '/cash/withdrawal-requests/approve', icon: '🔐', label: 'Autorizar Retiros' },
+                { href: '/cash/admin/dashboard', icon: '📊', label: 'Dashboard' },
                 
                 
          
@@ -36,7 +40,8 @@ const Sidebar = {
                 { href: '/inventario/entradas', icon: '📥', label: 'Entradas' },
                 { href: '/proveedores', icon: '🏢', label: 'Proveedores' },
                 { href: '/inventario/conduces', icon: '🖨️', label: 'Conduces' },
-                { href: '/cash/withdrawal-requests/approve', icon: '🔐', label: 'Autorizar Retiros' },  
+                { href: '/cash/withdrawal-requests/approve', icon: '🔐', label: 'Autorizar Retiros' }, 
+                { href: '/pos/conteo-fisico', icon: '📋', label: 'Conteo Físico' },
                 
                  
                
@@ -59,6 +64,8 @@ const Sidebar = {
                 { href: '/pos/stock', icon: '📦', label: 'Consultar Stock' },
                 { href: '/pos/cierre-turno', icon: '🔒', label: 'Cierre de turno' },  
                 { href: '/pos/withdrawal-requests', icon: '💸', label: 'Mis Retiros' },
+                { href: '/pos/conteo-fisico', icon: '📋', label: 'Conteo Físico' },
+                { href: '/cash/cierres', icon: '📊', label: 'Mis Cierres' },
                            
             ]},
             /*{ section: 'Transferencias', links: [
@@ -156,7 +163,26 @@ async function apiFetch(url, options = {}) {
     }
     return res.json();
 }
+// ========== nueva apifetch ==========
+/*async function apiFetch(url, options = {}) {
+    const headers = options.headers || {};
+    const token = getToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401) { logout(); throw new Error('Sesión expirada'); }
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        let mensaje = `Error ${res.status}`;
+        if (typeof err.detail === 'string') mensaje = err.detail;
+        else if (Array.isArray(err.detail)) {
+            mensaje = err.detail.map(e => `${e.loc?.join('.')}: ${e.msg}`).join(' | ');
+        }
+        throw new Error(mensaje);
+    }
+    return res.json();
+}
 
+*/
 // ========== TOAST ==========
 function showToast(message, type = 'success') {
     let container = document.querySelector('.toast-container');

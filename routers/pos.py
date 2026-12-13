@@ -45,6 +45,10 @@ def create_pos_location(
     
     return db_location
 
+
+
+
+
 @router.get("/locations", response_model=List[POSLocationSchema])
 def read_pos_locations(
     active_only: bool = Query(True, description="Show only active locations"),
@@ -67,6 +71,7 @@ def read_pos_stock(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    print(current_user.role)
     # Verificar que el usuario tenga acceso a este POS
     if current_user.role == UserRole.CASHIER and current_user.pos_location_id != pos_id:
         raise HTTPException(status_code=403, detail="Access denied to this POS location")
@@ -220,6 +225,131 @@ def create_sale(
         "cashier_name": current_user.full_name,
         "pos_location_name": pos.name,
     }
+
+
+
+from schemas.cash_schemas import PhysicalCountClose
+from models.inventory_models import POSStock, Product
+from models.cash_models import Sale, SaleItem, CashRegister
+
+@router.post("/{pos_id}/physical-count-close")
+def physical_count_close(
+    pos_id: int,
+    data: PhysicalCountClose,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Cierre por conteo físico de inventario.
+    Registra las ventas no capturadas como una venta con tipo 'physical_count'
+    y actualiza el stock del POS.
+    """
+    # Validar POS y permisos
+    if current_user.role == UserRole.CASHIER and current_user.pos_location_id != pos_id:
+        raise HTTPException(403, "No tienes acceso a este POS")
+    if current_user.role not in [UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER, UserRole.CASHIER]:
+        raise HTTPException(403, "Sin permisos")
+
+    pos = db.query(POSLocation).filter(POSLocation.id == pos_id).first()
+    if not pos:
+        raise HTTPException(404, "POS no encontrado")
+
+    # Obtener stock actual del POS
+    pos_stocks = db.query(POSStock).filter(POSStock.pos_location_id == pos_id).all()
+    stock_map = {s.product_id: s for s in pos_stocks}
+
+    # Calcular diferencias y total de venta
+    sales_detected = []
+    total_sales_amount = 0.0
+    total_items_sold = 0
+
+    for item in data.items:
+        stock = stock_map.get(item.product_id)
+        if not stock:
+            continue
+
+        system_quantity = float(stock.quantity)
+        counted = float(item.counted_quantity)
+
+        # Validar que no haya sobrante (contado > sistema)
+        if counted > system_quantity:
+            raise HTTPException(
+                400,
+                f"El conteo físico del producto ID {item.product_id} no puede ser mayor al stock del sistema ({system_quantity})"
+            )
+
+        difference = system_quantity - counted  # positivo = vendido/no registrado
+
+        if difference > 0:
+            product = db.query(Product).filter(Product.id == item.product_id).first()
+            if product:
+                price = float(product.price)
+                subtotal = difference * price
+                sales_detected.append({
+                    "product_id": item.product_id,
+                    "product_name": product.name,
+                    "quantity": difference,
+                    "unit_price": price,
+                    "subtotal": subtotal,
+                })
+                total_sales_amount += subtotal
+                total_items_sold += difference
+
+        # Actualizar el stock al conteo físico
+        stock.quantity = counted
+
+    # Crear venta con tipo "physical_count"
+    if sales_detected:
+        adjustment_sale = Sale(
+            pos_location_id=pos_id,
+            cashier_id=current_user.id,
+            total_amount=total_sales_amount,
+            cash_amount=total_sales_amount,  # Asumimos pago en efectivo
+            transfer_amount=0,
+            change_given=0,
+            sale_type="physical_count",
+            notes=data.notes or "Cierre por conteo físico",
+        )
+        db.add(adjustment_sale)
+        db.flush()
+
+        for item in sales_detected:
+            db.add(SaleItem(
+                sale_id=adjustment_sale.id,
+                product_id=item["product_id"],
+                quantity=item["quantity"],
+                unit_price=item["unit_price"],
+                subtotal=item["subtotal"],
+            ))
+
+        # Sumar a la caja (efectivo)
+        register = db.query(CashRegister).filter(CashRegister.pos_location_id == pos_id).first()
+        if register:
+            register.current_balance += total_sales_amount
+
+    # Si se proporciona efectivo contado, actualizar la caja (opcional)
+    if data.cash_counted is not None:
+        register = db.query(CashRegister).filter(CashRegister.pos_location_id == pos_id).first()
+        if register:
+            register.current_balance = data.cash_counted
+
+    db.commit()
+
+    return {
+        "pos_id": pos_id,
+        "pos_name": pos.name,
+        "total_items_sold": total_items_sold,
+        "total_sales_amount": total_sales_amount,
+        "sales_detected": sales_detected,
+        "message": "Cierre por conteo físico registrado correctamente. Ventas sumadas al efectivo de la caja."
+    }
+
+
+
+
+
+
+
 
 from datetime import datetime, time
 from sqlalchemy import func

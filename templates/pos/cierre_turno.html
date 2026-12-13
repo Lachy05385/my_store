@@ -129,8 +129,11 @@
                     <div id="contenido" style="display:none;">
                         <!-- Alerta de transferencias pendientes -->
                         <div id="alertaPendientes" class="alerta" style="display:none;">
-                            <p>⚠️ Tienes <strong id="pendingCount">0</strong> transferencias pendientes de recibir. Debes recibirlas antes de cerrar el turno.</p>
-                            <button class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="window.location.href='/pos/transferencias'">Ir a transferencias</button>
+                            <p>⚠️ Tienes <strong id="pendingTransfersCount">0</strong> transferencias pendientes y <strong id="pendingWithdrawalsCount">0</strong> solicitudes de retiro pendientes. Debes resolverlas antes de cerrar el turno.</p>
+                            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                                <button class="btn btn-secondary btn-sm" onclick="window.location.href='/pos/transferencias'">Ir a transferencias</button>
+                                <button class="btn btn-secondary btn-sm" onclick="window.location.href='/cash/withdrawal-requests'">Ir a retiros</button>
+                            </div>
                         </div>
 
                         <!-- Resumen de caja -->
@@ -200,10 +203,14 @@
 
         (async () => {
             const user = await initLayout('🔒 Cierre de Turno', 'Verificar efectivo y cerrar');
+            console.log(user)
             if (!user) return;
 
+
+
+
             const rol = (user.role || '').trim().toUpperCase();
-            if (rol !== 'CASHIER') {
+            if (rol !== 'CASHIER' || rol !== 'cashier') {
                 showToast('Solo los cajeros pueden cerrar turno', 'error');
                 setTimeout(() => window.location.href = '/panel', 1500);
                 return;
@@ -226,10 +233,13 @@
                 const data = await apiFetch(`/cash/register/${posId}/summary`);
                 resumen = data;
 
+                cosole.log("Efectivo en caja, "+resumen)
+
                 // Mostrar alerta si hay transferencias pendientes
-                if (data.pending_transfers > 0) {
+                if (data.pending_transfers > 0 || data.pending_withdrawals > 0) {
                     document.getElementById('alertaPendientes').style.display = 'block';
-                    document.getElementById('pendingCount').textContent = data.pending_transfers;
+                    document.getElementById('pendingTransfersCount').textContent = data.pending_transfers;
+                    document.getElementById('pendingWithdrawalsCount').textContent = data.pending_withdrawals;
                     document.getElementById('btnCerrar').disabled = true;
                 } else {
                     document.getElementById('alertaPendientes').style.display = 'none';
@@ -401,19 +411,19 @@
             const contado = parseFloat(document.getElementById('contadoInput').value) || 0;
             const notas = document.getElementById('notasInput').value.trim();
 
-            if (!confirm('¿Estás seguro de cerrar el turno? Esta acción no se puede deshacer.')) return;
+            if (!confirm('¿Estás seguro de cerrar el turno? Se generará una solicitud de retiro por el saldo total.')) return;
 
             const btn = document.getElementById('btnCerrar');
             btn.disabled = true;
             btn.textContent = 'Cerrando...';
 
             try {
-                const res = await apiFetch(`/cash/register/${resumen.pos_id}/close`, {
+                const res = await apiFetch(`/cash/register/${resumen.pos_id}/close-turn`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ counted_cash: contado, notes: notas }),
                 });
-                showToast(res.message, res.difference === 0 ? 'success' : 'warning');
+                showToast(res.message, 'success');
                 setTimeout(() => window.location.href = '/panel', 2000);
             } catch (e) {
                 showToast(e.message, 'error');
@@ -421,7 +431,6 @@
                 btn.textContent = 'Cerrar turno';
             }
         }
-
         function showToast(msg, type) {
             // Ya existe en sidebar.js, pero por si acaso
             if (typeof window.showToast === 'function') {

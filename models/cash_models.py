@@ -1,8 +1,9 @@
 from sqlalchemy import Column, Integer, Float, String, DateTime, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+from sqlalchemy import Numeric
 from database.database import Base
-from datetime import datetime,timedelta
+from datetime import datetime,timedelta,timezone
 
 class Sale(Base):
     __tablename__ = "sales"
@@ -112,4 +113,27 @@ class CashWithdrawalRequest(Base):
     cashier = relationship("User", foreign_keys=[cashier_id])
     authorizer = relationship("User", foreign_keys=[authorizer_id])
     
+class CashClosure(Base):
+    __tablename__ = "cash_closures"
+
+    id = Column(Integer, primary_key=True, index=True)
+    pos_location_id = Column(Integer, ForeignKey("pos_locations.id"), nullable=False)
+    cashier_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    closure_date = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    expected_cash = Column(Numeric(12, 2), nullable=False)
+    counted_cash = Column(Numeric(12, 2), nullable=False)
+    difference = Column(Numeric(12, 2), nullable=False)
+    total_sales = Column(Numeric(12, 2), nullable=False)
+    cash_sales = Column(Numeric(12, 2), nullable=False)
+    transfer_sales = Column(Numeric(12, 2), nullable=False)
+    total_withdrawals = Column(Numeric(12, 2), nullable=False)
+    notes = Column(Text, nullable=True)
+    withdrawal_request_id = Column(Integer, ForeignKey("cash_withdrawal_requests.id"), nullable=True)
+
+    pos_location = relationship("POSLocation")
+    cashier = relationship("User")
+    withdrawal_request = relationship("CashWithdrawalRequest")
+    
+    
+
     

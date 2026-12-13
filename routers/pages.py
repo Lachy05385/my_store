@@ -70,7 +70,9 @@ def page_pos_transferencias():
 def page_pos_historial():
     return FileResponse("templates/pos/historial.html")
 
-
+@router.get("/pos/conteo-fisico", include_in_schema=False)
+def page_conteo_fisico():
+    return FileResponse("templates/pos/conteo_fisico.html")
 
 @router.get("/cash/withdrawal-requests/approve", include_in_schema=False)
 def page_cash_withdrawal_requests_approve():
@@ -83,6 +85,12 @@ def page_cash_withdrawal_requests():
 @router.get("/modelo", include_in_schema=False)
 def page_cash_withdrawal_requests():
     return FileResponse("templates/modelos-negocio-precios-multipos.html")
+
+@router.get("/cash/cierres", include_in_schema=False)
+def page_cierres():
+    return FileResponse("templates/pos/cierres.html")
+
+
 
 @router.get("/valor", include_in_schema=False)
 def page_cash_withdrawal_requests():
@@ -118,7 +126,21 @@ def page_producto_editar(producto_id: int):
     return FileResponse("templates/inventario/producto_form.html")
 
 
+# ========== ADMIN ==========
+
+@router.get("/cash/admin/dashboard", include_in_schema=False)
+def page_admin_dashboard():
+    return FileResponse("templates/admin/dashboard.html")
+
+
+
+
+
+
+
 # ========== PROVEEDORES ==========
+
+
 @router.get("/proveedores", include_in_schema=False)
 def page_proveedores():
     return FileResponse("templates/proveedores/lista.html")

@@ -1,13 +1,14 @@
 from typing import List, Optional,Dict
 from datetime import datetime
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func
 
 from database.database import get_db
 from models.user_models import User, UserRole
-from models.cash_models import CashRegister, CashWithdrawal
+from models.cash_models import CashRegister, CashWithdrawal,CashClosure
 from models.cash_models import CashWithdrawalRequest,Sale,SaleItem  # asumo que existe el modelo
+from models.inventory_models import Product
 from schemas.cash_schemas import (
     CashWithdrawalCreate,
     CashWithdrawal as CashWithdrawalSchema,
@@ -19,11 +20,12 @@ from schemas.cash_schemas import (
     CashWithdrawalRequestAuthorize,
     CashWithdrawalRequest as CashWithdrawalRequestSchema,
     CashWithdrawalRequestWithDetails,
-    WithdrawalStatus, POSLocation, CashFlowReport
+    WithdrawalStatus, POSLocation, CashFlowReport,CashClosureResponse
 )
 from models.inventory_models import TransferToPOS, POSLocation
 #from schemas.cash_schemas import CashDenomination, CashBreakdownRequest, CashBreakdownResponse
 from routers.auth import get_current_user
+from datetime import datetime,timedelta,timezone
 
 router = APIRouter(prefix="/cash", tags=["cash"])
 
@@ -68,7 +70,61 @@ def read_cash_registers(
     return registers
 
 
+@router.get("/reports/sales-by-cashier")
+def get_sales_by_cashier(
+    start_date: str = Query(...),
+    end_date: str = Query(...),
+    pos_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_or_warehouse),
+):
+    """Ventas y utilidad por cajero en un período."""
+    start = datetime.strptime(start_date, "%Y-%m-%d")
+    end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
 
+    query = db.query(
+        Sale.cashier_id,
+        User.full_name,
+        func.sum(Sale.total_amount).label("total_sales"),
+        func.count(Sale.id).label("total_transactions"),
+    ).join(User, Sale.cashier_id == User.id).filter(
+        Sale.sale_date >= start,
+        Sale.sale_date < end,
+    )
+    if pos_id:
+        query = query.filter(Sale.pos_location_id == pos_id)
+
+    results = query.group_by(Sale.cashier_id, User.full_name).order_by(
+        func.sum(Sale.total_amount).desc()
+    ).all()
+
+    # Calcular utilidad por cajero
+    result_list = []
+    for r in results:
+        # Obtener ventas de este cajero en el período
+        sales = db.query(Sale).options(
+            joinedload(Sale.sale_items).joinedload(SaleItem.product)
+        ).filter(
+            Sale.cashier_id == r.cashier_id,
+            Sale.sale_date >= start,
+            Sale.sale_date < end,
+        ).all()
+
+        utilidad = 0.0
+        for sale in sales:
+            for item in sale.sale_items:
+                if item.product and item.product.cost:
+                    utilidad += (float(item.unit_price) - float(item.product.cost)) * float(item.quantity)
+
+        result_list.append({
+            "cashier_id": r.cashier_id,
+            "cashier_name": r.full_name,
+            "total_sales": float(r.total_sales),
+            "total_transactions": r.total_transactions,
+            "utilidad": utilidad,
+        })
+
+    return result_list
 
 
 
@@ -401,6 +457,470 @@ def read_withdrawal_requests(
 
     return result
 
+
+@router.post("/register/{pos_id}/close-turn")
+def close_turn(
+    pos_id: int,
+    data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if current_user.role != UserRole.CASHIER:
+        raise HTTPException(403, "Solo el cajero puede cerrar su turno")
+    if current_user.pos_location_id != pos_id:
+        raise HTTPException(403, "No tienes acceso a este POS")
+
+    
+
+    # Verificar transferencias pendientes
+    pending_transfers = db.query(TransferToPOS).filter(
+        TransferToPOS.pos_location_id == pos_id,
+        TransferToPOS.status == "pending"
+    ).count()
+    if pending_transfers > 0:
+        raise HTTPException(400, f"Hay {pending_transfers} transferencias pendientes de recibir")
+
+    # Verificar retiros pendientes
+    pending_withdrawals = db.query(CashWithdrawalRequest).filter(
+        CashWithdrawalRequest.pos_location_id == pos_id,
+        CashWithdrawalRequest.status == "pending"
+    ).count()
+    if pending_withdrawals > 0:
+        raise HTTPException(400, f"Hay {pending_withdrawals} solicitudes de retiro pendientes")
+
+    register = db.query(CashRegister).filter(CashRegister.pos_location_id == pos_id).first()
+    if not register:
+        raise HTTPException(404, "Caja registradora no encontrada")
+
+    counted = float(data.get("counted_cash", 0))
+    expected = float(register.current_balance)
+    difference = round(counted - expected, 2)
+
+    
+    
+    
+    
+    if abs(difference) > 0.01:
+        
+        print(f"El efectivo contado (${counted:.2f}) no coincide con el esperado (${expected:.2f}). ")
+        print(f"Diferencia: ${difference:.2f}.")
+        raise HTTPException(
+            400,
+            f"El efectivo contado (${counted:.2f}) no coincide con el esperado (${expected:.2f}). "
+            f"Diferencia: ${difference:.2f}."
+        )
+
+    # Ventas del día (para guardar en el cierre)
+
+    today = datetime.today().date()
+    start = datetime.combine(today, time.min)
+    end = datetime.combine(today, time.max)
+
+    sales_today = db.query(Sale).filter(
+        Sale.pos_location_id == pos_id,
+        Sale.sale_date >= start,
+        Sale.sale_date <= end,
+    ).all()
+
+    total_sales = sum(float(s.total_amount) for s in sales_today)
+    cash_sales = sum(float(s.cash_amount) for s in sales_today)
+    transfer_sales = sum(float(s.transfer_amount) for s in sales_today)
+
+    # Retiros del día (aprobados/completados)
+    withdrawals_today = db.query(CashWithdrawalRequest).filter(
+        CashWithdrawalRequest.pos_location_id == pos_id,
+        CashWithdrawalRequest.status.in_(["approved", "completed"]),
+        CashWithdrawalRequest.authorized_date >= start,
+        CashWithdrawalRequest.authorized_date <= end,
+    ).all()
+    total_withdrawals = sum(float(w.amount) for w in withdrawals_today)
+
+    # Crear solicitud de retiro automática por el saldo total
+    withdrawal_request_id = None
+    if expected > 0:
+        request = CashWithdrawalRequest(
+            pos_location_id=pos_id,
+            cashier_id=current_user.id,
+            amount=expected,
+            reason="Cierre de turno - Retiro automático",
+            status=WithdrawalStatus.APPROVED,
+            authorizer_id=current_user.id,
+            authorized_date=datetime.utcnow(),
+        )
+        db.add(request)
+        db.flush()  # para obtener el ID
+        withdrawal_request_id = request.id
+
+    # Guardar el cierre de caja
+    # Guardar el cierre
+    closure = CashClosure(
+        pos_location_id=pos_id,
+        cashier_id=current_user.id,
+        closure_date=datetime.utcnow(),
+        expected_cash=expected,
+        counted_cash=counted,
+        difference=difference,
+        total_sales=total_sales,
+        cash_sales=cash_sales,
+        transfer_sales=transfer_sales,
+        total_withdrawals=total_withdrawals,
+        notes=data.get("notes"),
+        withdrawal_request_id=withdrawal_request_id,
+    )
+    db.add(closure)
+    db.commit()
+    db.refresh(closure)
+
+    # Cerrar turno: saldo a 0
+    register.current_balance = 0.0
+
+    db.commit()
+    db.refresh(closure)
+
+    return CashClosureResponse(
+        id=closure.id,
+        pos_location_id=closure.pos_location_id,
+        cashier_id=closure.cashier_id,
+        expected_cash=float(closure.expected_cash),
+        counted_cash=float(closure.counted_cash),
+        difference=float(closure.difference),
+        total_sales=float(closure.total_sales),
+        cash_sales=float(closure.cash_sales),
+        transfer_sales=float(closure.transfer_sales),
+        total_withdrawals=float(closure.total_withdrawals),
+        notes=closure.notes,
+        closure_date=closure.closure_date,
+        withdrawal_request_id=closure.withdrawal_request_id,
+        pos_name=register.pos_location.name if register.pos_location else None,
+        cashier_name=current_user.full_name,
+    )
+from datetime import date, time
+
+@router.get("/closures")
+def list_closures(
+    start_date: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    end_date: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    pos_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Lista los cierres de caja con detalles completos.
+    - Admin/warehouse: todos los cierres.
+    - Cajero: solo los de su POS.
+    """
+    query = db.query(CashClosure).options(
+        joinedload(CashClosure.pos_location),
+        joinedload(CashClosure.cashier),
+        joinedload(CashClosure.withdrawal_request),
+    )
+
+    if current_user.role == UserRole.CASHIER:
+        if not current_user.pos_location_id:
+            return []
+        query = query.filter(CashClosure.pos_location_id == current_user.pos_location_id)
+    elif pos_id:
+        query = query.filter(CashClosure.pos_location_id == pos_id)
+
+    if start_date:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        query = query.filter(CashClosure.closure_date >= start)
+    if end_date:
+        end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+        query = query.filter(CashClosure.closure_date < end)
+
+    closures = query.order_by(CashClosure.closure_date.desc()).all()
+
+    result = []
+    for c in closures:
+        # Obtener ventas del día del cierre (usando closure_date)
+        closure_date = c.closure_date.date()
+        start_day = datetime.combine(closure_date, time.min)
+        end_day = datetime.combine(closure_date, time.max)
+
+        sales = db.query(Sale).filter(
+            Sale.pos_location_id == c.pos_location_id,
+            Sale.sale_date >= start_day,
+            Sale.sale_date <= end_day,
+        ).all()
+
+        total_sales = sum(float(s.total_amount) for s in sales)
+        cash_sales = sum(float(s.cash_amount) for s in sales)
+        transfer_sales = sum(float(s.transfer_amount) for s in sales)
+
+        # Desglose por producto
+        product_breakdown = {}
+        for sale in sales:
+            for item in sale.sale_items:
+                pid = item.product_id
+                if pid not in product_breakdown:
+                    product_breakdown[pid] = {
+                        "product_id": pid,
+                        "product_name": item.product.name if item.product else "—",
+                        "quantity": 0,
+                        "total": 0.0,
+                    }
+                product_breakdown[pid]["quantity"] += float(item.quantity)
+                product_breakdown[pid]["total"] += float(item.subtotal)
+
+        result.append({
+            "id": c.id,
+            "pos_id": c.pos_location_id,
+            "pos_name": c.pos_location.name if c.pos_location else "—",
+            "cashier_name": c.cashier.full_name if c.cashier else "—",
+            "closure_date": c.closure_date.isoformat(),
+            "expected_cash": float(c.expected_cash),
+            "counted_cash": float(c.counted_cash),
+            "difference": float(c.difference),
+            "total_sales": total_sales,
+            "cash_sales": cash_sales,
+            "transfer_sales": transfer_sales,
+            "total_withdrawals": float(c.total_withdrawals),
+            "notes": c.notes,
+            "withdrawal_request": {
+                "id": c.withdrawal_request.id,
+                "amount": float(c.withdrawal_request.amount),
+                "status": c.withdrawal_request.status,
+            } if c.withdrawal_request else None,
+            "product_breakdown": list(product_breakdown.values()),
+        })
+
+    return result
+
+
+# ========== REPORTES ===========
+
+@router.get("/reports/sales-summary")
+def get_sales_summary(
+    start_date: str = Query(..., description="YYYY-MM-DD"),
+    end_date: str = Query(..., description="YYYY-MM-DD"),
+    pos_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_or_warehouse),
+):
+    """Resumen de ventas y utilidad en un período."""
+    start = datetime.strptime(start_date, "%Y-%m-%d")
+    end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+
+    query = db.query(Sale).options(
+        joinedload(Sale.sale_items).joinedload(SaleItem.product)
+    ).filter(
+        Sale.sale_date >= start,
+        Sale.sale_date < end,
+    )
+    if pos_id:
+        query = query.filter(Sale.pos_location_id == pos_id)
+
+    sales = query.all()
+
+    total_ventas = sum(float(s.total_amount) for s in sales)
+    total_transacciones = len(sales)
+    ticket_promedio = total_ventas / total_transacciones if total_transacciones else 0
+
+    utilidad = 0.0
+    for sale in sales:
+        for item in sale.sale_items:
+            if item.product and item.product.cost:
+                utilidad += (float(item.unit_price) - float(item.product.cost)) * float(item.quantity)
+
+    return {
+        "total_ventas": total_ventas,
+        "total_transacciones": total_transacciones,
+        "ticket_promedio": ticket_promedio,
+        "utilidad": utilidad,
+    }
+    
+@router.get("/reports/top-products")
+def get_top_products(
+    start_date: str = Query(...),
+    end_date: str = Query(...),
+    pos_id: Optional[int] = Query(None),
+    limit: int = Query(10),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_or_warehouse),
+):
+    """Top productos por cantidad vendida y utilidad."""
+    start = datetime.strptime(start_date, "%Y-%m-%d")
+    end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+
+    query = db.query(
+        SaleItem.product_id,
+        Product.name,
+        func.sum(SaleItem.quantity).label("total_quantity"),
+        func.sum(SaleItem.subtotal).label("total_sales"),
+        func.sum((SaleItem.unit_price - Product.cost) * SaleItem.quantity).label("total_utilidad"),
+    ).join(Sale).join(Product).filter(
+        Sale.sale_date >= start,
+        Sale.sale_date < end,
+    )
+    if pos_id:
+        query = query.filter(Sale.pos_location_id == pos_id)
+
+    results = query.group_by(SaleItem.product_id, Product.name).order_by(
+        func.sum(SaleItem.quantity).desc()
+    ).limit(limit).all()
+
+    return [
+        {
+            "product_id": r.product_id,
+            "product_name": r.name,
+            "total_quantity": float(r.total_quantity),
+            "total_sales": float(r.total_sales),
+            "total_utilidad": float(r.total_utilidad) if r.total_utilidad else 0,
+        }
+        for r in results
+    ]
+    
+@router.get("/reports/monthly-sales")
+def get_monthly_sales(
+    year: int = Query(...),
+    pos_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_or_warehouse),
+):
+    """Ventas y utilidad por mes para un año dado."""
+    results = db.query(
+        func.strftime("%m", Sale.sale_date).label("month"),
+        func.sum(Sale.total_amount).label("total_sales"),
+    ).filter(
+        func.strftime("%Y", Sale.sale_date) == str(year),
+    )
+    if pos_id:
+        results = results.filter(Sale.pos_location_id == pos_id)
+
+    results = results.group_by(func.strftime("%m", Sale.sale_date)).all()
+
+    # Formatear
+    months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+    data = {m: 0 for m in months}
+    for r in results:
+        month_index = int(r.month) - 1
+        data[months[month_index]] = float(r.total_sales)
+
+    return {
+        "year": year,
+        "labels": months,
+        "data": list(data.values()),
+    }
+    
+@router.get("/reports/sales-by-pos")
+def get_sales_by_pos(
+    start_date: str = Query(...),
+    end_date: str = Query(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_or_warehouse),
+):
+    """Distribución de ventas por POS."""
+    start = datetime.strptime(start_date, "%Y-%m-%d")
+    end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+
+    results = db.query(
+        Sale.pos_location_id,
+        POSLocation.name,
+        func.sum(Sale.total_amount).label("total_sales"),
+    ).join(POSLocation).filter(
+        Sale.sale_date >= start,
+        Sale.sale_date < end,
+    ).group_by(Sale.pos_location_id, POSLocation.name).all()
+
+    return [
+        {
+            "pos_id": r.pos_location_id,
+            "pos_name": r.name,
+            "total_sales": float(r.total_sales),
+        }
+        for r in results
+    ]
+    
+
+
+
+
+@router.post("/register/{pos_id}/close-turn")
+def close_turn(
+    pos_id: int,
+    data: dict,  # { "counted_cash": float, "notes": str }
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Cierra el turno de caja:
+    1. Verifica que no haya transferencias pendientes ni retiros pendientes.
+    2. Compara el efectivo contado con el esperado.
+    3. Crea una solicitud de retiro por el saldo total (aprobada automáticamente).
+    4. Cierra el turno y deja el saldo en 0.
+    """
+    if current_user.role != UserRole.CASHIER:
+        raise HTTPException(403, "Solo el cajero puede cerrar su turno")
+    if current_user.pos_location_id != pos_id:
+        raise HTTPException(403, "No tienes acceso a este POS")
+
+    # Verificar transferencias pendientes
+    pending_transfers = db.query(TransferToPOS).filter(
+        TransferToPOS.pos_location_id == pos_id,
+        TransferToPOS.status == "pending"
+    ).count()
+    if pending_transfers > 0:
+        raise HTTPException(400, f"Hay {pending_transfers} transferencias pendientes de recibir")
+
+    # Verificar retiros pendientes (solicitudes no aprobadas/rechazadas)
+    pending_withdrawals = db.query(CashWithdrawalRequest).filter(
+        CashWithdrawalRequest.pos_location_id == pos_id,
+        CashWithdrawalRequest.status == "pending"
+    ).count()
+    if pending_withdrawals > 0:
+        raise HTTPException(400, f"Hay {pending_withdrawals} solicitudes de retiro pendientes. Cancélalas o recházalas antes de cerrar.")
+
+    register = db.query(CashRegister).filter(CashRegister.pos_location_id == pos_id).first()
+    if not register:
+        raise HTTPException(404, "Caja registradora no encontrada")
+
+    counted = float(data.get("counted_cash", 0))
+    expected = float(register.current_balance)
+    difference = counted - expected
+
+    # Si hay diferencia, no permitir cerrar (o permitir con advertencia)
+    if abs(difference) > 0.01:
+        raise HTTPException(
+            400,
+            f"El efectivo contado (${counted:.2f}) no coincide con el esperado (${expected:.2f}). "
+            f"Diferencia: ${difference:.2f}. Revisa antes de cerrar."
+        )
+
+    # Crear solicitud de retiro automática por el saldo total
+    if expected > 0:
+        request = CashWithdrawalRequest(
+            pos_location_id=pos_id,
+            cashier_id=current_user.id,
+            amount=expected,
+            reason="Cierre de turno - Retiro automático",
+            status=WithdrawalStatus.APPROVED,  # Aprobado automáticamente
+            authorizer_id=current_user.id,     # El mismo cajero (o un admin si se prefiere)
+            authorized_date=datetime.utcnow(),
+        )
+        db.add(request)
+
+    # Cerrar turno: saldo a 0
+    register.current_balance = 0.0
+
+    db.commit()
+
+    return {
+        "pos_id": pos_id,
+        "pos_name": register.pos_location.name if register.pos_location else "—",
+        "expected": expected,
+        "counted": counted,
+        "difference": difference,
+        "withdrawal_created": expected > 0,
+        "withdrawal_amount": expected if expected > 0 else 0,
+        "message": "Turno cerrado correctamente. Se generó una solicitud de retiro por el saldo total."
+    }
+
+
+
+
+
+
 # solicitudes 
 
 @router.get("/register/{pos_id}/balance")
@@ -472,7 +992,39 @@ def get_register_balance(
         },
     }
 
+@router.delete("/withdrawal-requests/{request_id}")
+def cancel_withdrawal_request(
+    request_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Cancela una solicitud de retiro pendiente.
+    Solo el cajero que la creó o un admin/warehouse pueden cancelarla.
+    No se puede cancelar si ya está aprobada, rechazada o completada.
+    """
+    request = db.query(CashWithdrawalRequest).filter(
+        CashWithdrawalRequest.id == request_id
+    ).first()
 
+    if not request:
+        raise HTTPException(404, "Solicitud no encontrada")
+
+    if request.status != "pending":
+        raise HTTPException(400, f"Solo se pueden cancelar solicitudes pendientes. Estado actual: '{request.status}'")
+
+    # Validar permisos
+    if current_user.role == UserRole.CASHIER:
+        if request.cashier_id != current_user.id:
+            raise HTTPException(403, "Solo puedes cancelar tus propias solicitudes")
+    elif current_user.role not in [UserRole.ADMIN, UserRole.WAREHOUSE_MANAGER]:
+        raise HTTPException(403, "Sin permisos")
+
+    # Eliminar la solicitud (o marcarla como cancelada)
+    db.delete(request)
+    db.commit()
+
+    return {"message": "Solicitud de retiro cancelada correctamente"}
 
 
 
@@ -543,7 +1095,7 @@ def authorize_withdrawal_request(
     )
     
     
-    
+
     
     
     
@@ -587,10 +1139,21 @@ def get_register_summary(
     transfer_sales = sum(float(s.transfer_amount) for s in sales_today)
 
     # Transferencias pendientes
+    # pending_withdrawals
+    
+    #pending_transfers = db.query(TransferToPOS).filter(...).count()
     pending_transfers = db.query(TransferToPOS).filter(
-        TransferToPOS.pos_location_id == pos_id,
-        TransferToPOS.status == "pending"
+    TransferToPOS.pos_location_id == pos_id,
+    TransferToPOS.status == "pending"
     ).count()
+    
+    
+    
+    pending_withdrawals = db.query(CashWithdrawalRequest).filter(
+        CashWithdrawalRequest.pos_location_id == pos_id,
+        CashWithdrawalRequest.status == "pending"
+    ).count()
+
 
     return {
         "pos_id": pos_id,
@@ -603,6 +1166,7 @@ def get_register_summary(
             "count": len(sales_today),
         },
         "pending_transfers": pending_transfers,
+        "pending_withdrawals": pending_withdrawals,
     }
 
 

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📋 Conteo Físico - MiPOS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/pos.css">
+    <style>
+        .container { max-width: 1200px; margin: 0 auto; padding: 30px 20px; }
+        .page-header { margin-bottom: 25px; }
+        .page-header h1 { color: var(--gray-900); font-size: 1.8em; }
+        .card { background: white; border-radius: var(--radius); padding: 25px; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); margin-bottom: 20px; }
+        .table-container { background: white; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: var(--gray-100); padding: 14px 16px; text-align: left; font-weight: 700; color: var(--gray-700); font-size: .85em; text-transform: uppercase; }
+        td { padding: 14px 16px; border-top: 1px solid var(--gray-100); color: var(--gray-700); }
+        tr:hover td { background: var(--gray-100); }
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: .9em; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,.3); }
+        .btn-secondary { background: var(--gray-200); color: var(--gray-800); }
+        .btn-secondary:hover { background: var(--gray-400); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #38a169; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #e53e3e; }
+        .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
+        .form-group label { font-weight: 700; color: var(--gray-900); font-size: .9em; }
+        .form-group input, .form-group textarea {
+            padding: 12px 16px; border: 2px solid var(--gray-200); border-radius: var(--radius-sm);
+            font-size: .95em; outline: none; background: white;
+        }
+        .form-group input:focus, .form-group textarea:focus { border-color: var(--primary); }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 10px; font-size: .75em; font-weight: 700; }
+        .badge-ok { background: #c6f6d5; color: #22543d; }
+        .badge-diff { background: #feebc8; color: #7b341e; }
+        .badge-error { background: #fed7d7; color: #742a2a; }
+        .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 10px; color: white; font-weight: 600; z-index: 9999; }
+        .toast-success { background: var(--success); }
+        .toast-error { background: var(--danger); }
+        .toast-warning { background: var(--warning); }
+        .loading { text-align: center; padding: 40px; color: var(--gray-500); }
+        .spinner { border: 3px solid var(--gray-200); border-top: 3px solid var(--primary); border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--gray-400); }
+        .resumen-diferencias { background: var(--gray-100); padding: 15px; border-radius: var(--radius-sm); margin-top: 20px; }
+        .resumen-diferencias p { margin: 4px 0; }
+        @media (max-width: 768px) {
+        .container { padding: 20px; }
+        table { font-size: .85em; }
+        th, td { padding: 8px; }.diferencia-box.zero { background: #c6f6d5; color: #22543d; }
+        .diferencia-box.positive { background: #feebc8; color: #7b341e; }
+        .diferencia-box.negative { background: #fed7d7; color: #742a2a; }
+    
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <div id="sidebar-container"></div>
+        <div class="main-content">
+            <div id="topbar-container" class="topbar"></div>
+            <div class="content">
+                <div class="container">
+                    <div class="page-header">
+                        <h1>📋 Conteo Físico de Inventario</h1>
+                        <p style="color: var(--gray-500); margin-top: 8px;">Realiza un conteo físico para calcular ventas no registradas.</p>
+                    </div>
+
+                    <div id="loading" class="loading" style="display:none;">
+                        <div class="spinner"></div>
+                        <p>Cargando stock del POS...</p>
+                    </div>
+
+                    <div id="contenido" style="display:none;">
+                        <div class="card">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                                <h2 style="margin: 0; font-size: 1.1em;">Productos en stock</h2>
+                                <button class="btn btn-secondary" onclick="cargarStock()">🔄 Actualizar</button>
+                            </div>
+
+                            <div id="tableContainer" class="table-container" style="display:none;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>SKU</th>
+                                            <th>Producto</th>
+                                            <th>Stock Sistema</th>
+                                            <th>Conteo Físico</th>
+                                            <th>Diferencia</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody"></tbody>
+                                </table>
+                            </div>
+
+                            <div id="emptyState" class="empty-state" style="display:none;">
+                                <div class="icon">📦</div>
+                                <h3>No hay productos en stock</h3>
+                            </div>
+                        </div>
+
+                        <!-- Resumen y confirmación -->
+                        <div class="card" id="resumenCard" style="display:none;">
+                            <h2 style="margin-bottom: 20px; font-size: 1.1em;">📊 Resumen del conteo</h2>
+
+                            <div class="resumen-diferencias" id="resumenDiferencias"></div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px;">
+                                <div class="form-group">
+                                    <label>Total ventas detectadas (calculado)</label>
+                                    <input type="text" id="totalVentasDetectadas" readonly style="background: var(--gray-100); font-weight: 800; font-size: 1.2rem; color: var(--primary);">
+                                </div>
+                                <div class="form-group">
+                                    <label>Transferencias del día</label>
+                                    <input type="number" id="transferenciasInput" step="0.01" min="0" value="0" oninput="calcularEfectivoEsperado()">
+                                </div>
+                                <div class="form-group">
+                                    <label>Efectivo esperado en caja</label>
+                                    <input type="text" id="efectivoEsperado" readonly style="background: var(--gray-100); font-weight: 800; font-size: 1.2rem; color: var(--success);">
+                                </div>
+                                <div class="form-group">
+                                    <label>Efectivo contado</label>
+                                    <input type="number" id="efectivoContado" step="0.01" min="0" placeholder="Ingresa el efectivo contado" oninput="calcularDiferencia()">
+                                </div>
+                            </div>
+
+                            <div id="diferenciaBox" class="diferencia-box" style="display:none; padding: 15px; border-radius: 8px; margin-top: 15px; text-align: center; font-weight: 700;"></div>
+
+                            <div class="form-group" style="margin-top: 15px;">
+                                <label>Notas</label>
+                                <textarea id="notasInput" rows="2" placeholder="Observaciones..."></textarea>
+                            </div>
+
+                            <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px;">
+                                <button class="btn btn-secondary" onclick="window.location.href='/pos/caja'">Cancelar</button>
+                                <button class="btn btn-success" id="btnConfirmar" onclick="confirmarConteo()" disabled>✅ Confirmar cierre por conteo</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="/static/js/sidebar.js"></script>
+    
+    <script>
+        let posId = null;
+        let productos = [];
+        let totalVentasDetectadas = 0;
+
+        
+        (async () => {
+            const user = await initLayout('📋 Conteo Físico', 'Calcular ventas no registradas');
+            if (!user) return;
+
+            const rol = (user.role || '').trim().toLowerCase();
+            if (rol !== 'cashier' && rol !== 'admin' && rol !== 'warehouse_manager') {
+                showToast('No tienes permiso para esta página', 'error');
+                setTimeout(() => window.location.href = '/panel', 1500);
+                return;
+            }
+
+            if (rol === 'cashier') {
+                posId = user.pos_location_id;
+                if (!posId) {
+                    showToast('No tienes un POS asignado', 'error');
+                    return;
+                }
+            } else {
+                // Admin/warehouse: podrían seleccionar un POS, pero por simplicidad usamos el primero
+                // O pedir al usuario que seleccione uno (implementar selector)
+                showToast('Selecciona un POS (funcionalidad pendiente)', 'warning');
+                // Por ahora, usamos un POS de ejemplo (deberías implementar un selector)
+                posId = 1; // Cambiar por un selector real
+            }
+
+            await cargarStock();
+        })();
+
+        async function cargarStock() {
+            const loading = document.getElementById('loading');
+            const tableContainer = document.getElementById('tableContainer');
+            const empty = document.getElementById('emptyState');
+
+            loading.style.display = 'block';
+            tableContainer.style.display = 'none';
+            empty.style.display = 'none';
+
+            try {
+                const stock = await apiFetch(`/pos/${posId}/stock`);
+                productos = stock.filter(s => Number(s.quantity) > 0).map(s => ({
+                    product_id: s.product_id,
+                    name: s.product?.name || 'Producto',
+                    sku: s.product?.sku || '',
+                    price: parseFloat(s.product?.price || 0),  // <-- AGREGAR PRECIO
+                    system_quantity: parseFloat(s.quantity),
+                    counted_quantity: null,
+                }));
+
+                loading.style.display = 'none';
+
+                
+                
+                
+                
+                
+                
+                if (!productos.length) {
+                    empty.style.display = 'block';
+                    document.getElementById('contenido').style.display = 'block';
+                    return;
+                }
+
+                renderTabla();
+                tableContainer.style.display = 'block';
+                document.getElementById('contenido').style.display = 'block';
+            } catch (e) {
+                loading.style.display = 'none';
+                showToast('Error al cargar stock: ' + e.message, 'error');
+            }
+        }
+
+        function renderTabla() {
+            const tbody = document.getElementById('tbody');
+            tbody.innerHTML = productos.map((p, idx) => `
+                <tr id="row-${p.product_id}">
+                    <td><strong>${escapeHtml(p.sku)}</strong></td>
+                    <td>${escapeHtml(p.name)}</td>
+                    <td>${p.system_quantity}</td>
+                    <td>
+                        <input type="number" step="0.001" min="0" value="${p.counted_quantity !== null ? p.counted_quantity : p.system_quantity}"
+                               onchange="actualizarConteo(${p.product_id}, this.value)"
+                               style="width: 100px; padding: 6px; border: 2px solid var(--gray-200); border-radius: 4px;">
+                    </td>
+                    <td id="diff-${p.product_id}">—</td>
+                    <td id="status-${p.product_id}">—</td>
+                </tr>
+            `).join('');
+        }
+        
+        //let conDiferencias = []
+        function actualizarResumen() {
+            console.log('Productos en actualizarResumen:', productos);
+            const conDiferencias = productos.filter(p => p.counted_quantity !== null && Math.abs(p.system_quantity - p.counted_quantity) > 0.001);
+
+            if (!conDiferencias.length) {
+                document.getElementById('resumenCard').style.display = 'none';
+                return;
+            }
+
+            let total = 0;
+            let detalle = '';
+            conDiferencias.forEach(p => {
+                const diff = p.system_quantity - p.counted_quantity;
+                if (diff > 0) {
+                    const subtotal = diff * p.price;
+                    total += subtotal;
+                    detalle += `<p><strong>${escapeHtml(p.name)}:</strong> ${diff} unidades x $${p.price.toFixed(2)} = $${subtotal.toFixed(2)}</p>`;
+                } else if (diff < 0) {
+                    detalle += `<p><strong>${escapeHtml(p.name)}:</strong> ${Math.abs(diff)} unidades (sobrante)</p>`;
+                }
+            });
+            console.log("Con diferecias es "+ total +"--"+ conDiferencias);
+            totalVentasDetectadas = total;
+            document.getElementById('totalVentasDetectadas').value = `$${total.toFixed(2)}`;
+            document.getElementById('resumenDiferencias').innerHTML = detalle;
+
+            calcularEfectivoEsperado();
+
+            document.getElementById('resumenCard').style.display = 'block';
+            document.getElementById('btnConfirmar').disabled = false;
+            console.log(totalVentasDetectadas)
+        }
+
+        function calcularEfectivoEsperado() {
+            const transferencias = parseFloat(document.getElementById('transferenciasInput').value) || 0;
+            const esperado = totalVentasDetectadas - transferencias;
+            document.getElementById('efectivoEsperado').value = `$${esperado.toFixed(2)}`;
+            calcularDiferencia();
+        }
+
+        function calcularDiferencia() {
+            const esperadoStr = document.getElementById('efectivoEsperado').value.replace('$', '');
+            const esperado = parseFloat(esperadoStr) || 0;
+            const contado = parseFloat(document.getElementById('efectivoContado').value) || 0;
+            const diferencia = contado - esperado;
+
+            const box = document.getElementById('diferenciaBox');
+            box.style.display = 'block';
+            if (Math.abs(diferencia) < 0.01) {
+                box.className = 'diferencia-box zero';
+                box.textContent = '✅ El efectivo coincide con lo esperado';
+            } else if (diferencia > 0) {
+                box.className = 'diferencia-box positive';
+                box.textContent = `Sobrante: $${diferencia.toFixed(2)}`;
+            } else {
+                box.className = 'diferencia-box negative';
+                box.textContent = `Faltante: $${Math.abs(diferencia).toFixed(2)}`;
+            }
+        }
+        function actualizarConteo(productId, value) {
+            const producto = productos.find(p => p.product_id === productId);
+            if (!producto) return;
+
+            const counted = parseFloat(value) || 0;
+
+            // Validar que no sea mayor al stock del sistema
+            if (counted > producto.system_quantity) {
+                showToast(`El conteo no puede ser mayor al stock del sistema (${producto.system_quantity})`, 'error');
+                // Restaurar el valor anterior en el input
+                const input = document.querySelector(`#row-${productId} input`);
+                if (input) input.value = producto.counted_quantity !== null ? producto.counted_quantity : producto.system_quantity;
+                return;
+            }
+
+            producto.counted_quantity = counted;
+
+            const diff = producto.system_quantity - counted;
+            const diffCell = document.getElementById(`diff-${productId}`);
+            const statusCell = document.getElementById(`status-${productId}`);
+
+            if (Math.abs(diff) < 0.001) {
+                diffCell.textContent = '0';
+                statusCell.innerHTML = '<span class="badge badge-ok">OK</span>';
+            } else if (diff > 0) {
+                diffCell.textContent = `-${diff}`;
+                statusCell.innerHTML = '<span class="badge badge-diff">Vendido</span>';
+            } else {
+                // Esto no debería ocurrir por la validación, pero por si acaso
+                diffCell.textContent = `+${Math.abs(diff)}`;
+                statusCell.innerHTML = '<span class="badge badge-error">Sobrante</span>';
+            }
+
+            actualizarResumen();
+        }
+
+        function actualizarResumen() {
+            const conDiferencias = productos.filter(p => p.counted_quantity !== null && Math.abs(p.system_quantity - p.counted_quantity) > 0.001);
+
+            if (!conDiferencias.length) {
+                document.getElementById('resumenCard').style.display = 'none';
+                return;
+            }
+
+            let total = 0;
+            let detalle = '';
+            conDiferencias.forEach(p => {
+                const diff = p.system_quantity - p.counted_quantity;
+                if (diff > 0) {
+                    const subtotal = diff * p.price;
+                    total += subtotal;
+                    detalle += `<p><strong>${escapeHtml(p.name)}:</strong> ${diff} unidades x $${p.price.toFixed(2)} = $${subtotal.toFixed(2)}</p>`;
+                }
+                // No hay caso diff < 0 por la validación
+            });
+
+            totalVentasDetectadas = total;
+            document.getElementById('totalVentasDetectadas').value = `$${total.toFixed(2)}`;
+            document.getElementById('resumenDiferencias').innerHTML = detalle;
+
+            calcularEfectivoEsperado();
+
+            document.getElementById('resumenCard').style.display = 'block';
+            document.getElementById('btnConfirmar').disabled = false;
+        }
+
+        async function confirmarConteo() {
+            const items = productos
+                .filter(p => p.counted_quantity !== null && Math.abs(p.system_quantity - p.counted_quantity) > 0.001)
+                .map(p => ({
+                    product_id: p.product_id,
+                    counted_quantity: p.counted_quantity,
+                }));
+
+            if (!items.length) {
+                showToast('No hay diferencias para registrar', 'warning');
+                return;
+            }
+
+            const efectivo = parseFloat(document.getElementById('efectivoContado').value) || null;
+            const transferencias = parseFloat(document.getElementById('transferenciasInput').value) || 0;
+            const notas = document.getElementById('notasInput').value.trim();
+
+            if (!confirm('¿Confirmas el cierre por conteo físico? Se ajustará el stock y se registrarán las ventas no capturadas.')) return;
+
+            const btn = document.getElementById('btnConfirmar');
+            btn.disabled = true;
+            btn.textContent = 'Procesando...';
+
+            try {
+                const res = await apiFetch(`/pos/${posId}/physical-count-close`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        items: items,
+                        cash_counted: efectivo,
+                        transfer_amount: transferencias,   // <-- nuevo campo
+                        notes: notas,
+                    }),
+                });
+                showToast(res.message, 'success');
+                setTimeout(() => window.location.href = '/pos/caja', 2000);
+            } catch (e) {
+                showToast(e.message, 'error');
+                btn.disabled = false;
+                btn.textContent = '✅ Confirmar cierre por conteo';
+            }
+        }
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({
+                '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+            }[c]));
+        }
+    </script>
+</body>
+</html>

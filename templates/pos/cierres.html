@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📊 Cierres de Turno - MiPOS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/pos.css">
+    <style>
+        .container { max-width: 1300px; margin: 0 auto; padding: 30px 20px; }
+        .page-header { margin-bottom: 25px; }
+        .page-header h1 { color: var(--gray-900); font-size: 1.8em; }
+        .card { background: white; border-radius: var(--radius); padding: 25px; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); margin-bottom: 20px; }
+        .filtros-bar { display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 20px; }
+        .filtros-bar .form-group { flex: 1; min-width: 150px; margin-bottom: 0; }
+        .form-group { display: flex; flex-direction: column; gap: 8px; }
+        .form-group label { font-weight: 700; color: var(--gray-900); font-size: .9em; }
+        .form-group input, .form-group select {
+            padding: 10px 14px; border: 2px solid var(--gray-200); border-radius: var(--radius-sm);
+            font-size: .95em; outline: none; background: white;
+        }
+        .form-group input:focus, .form-group select:focus { border-color: var(--primary); }
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: .9em; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,.3); }
+        .btn-secondary { background: var(--gray-200); color: var(--gray-800); }
+        .btn-secondary:hover { background: var(--gray-400); }
+        .table-container { background: white; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: var(--gray-100); padding: 14px 16px; text-align: left; font-weight: 700; color: var(--gray-700); font-size: .85em; text-transform: uppercase; }
+        td { padding: 14px 16px; border-top: 1px solid var(--gray-100); color: var(--gray-700); }
+        tr:hover td { background: var(--gray-100); }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 10px; font-size: .75em; font-weight: 700; }
+        .badge-ok { background: #c6f6d5; color: #22543d; }
+        .badge-diff { background: #feebc8; color: #7b341e; }
+        .badge-error { background: #fed7d7; color: #742a2a; }
+        .btn-sm { padding: 6px 12px; font-size: .8em; border-radius: 6px; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: white; border-radius: var(--radius); max-width: 700px; width: 100%; padding: 30px; max-height: 90vh; overflow-y: auto; }
+        .modal h2 { margin-bottom: 20px; font-size: 1.3em; }
+        .modal .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .modal .info-item { background: var(--gray-100); padding: 12px; border-radius: var(--radius-sm); }
+        .modal .info-item .label { font-size: .7rem; color: var(--gray-600); text-transform: uppercase; font-weight: 700; margin-bottom: 4px; }
+        .modal .info-item .value { font-size: 1.1rem; font-weight: 800; color: var(--gray-900); }
+        .modal .product-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .modal .product-table th, .modal .product-table td { border: 1px solid var(--gray-200); padding: 8px; text-align: left; font-size: .85rem; }
+        .modal .product-table th { background: var(--gray-100); }
+        .modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; }
+        .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 10px; color: white; font-weight: 600; z-index: 9999; }
+        .toast-success { background: var(--success); }
+        .toast-error { background: var(--danger); }
+        .toast-warning { background: var(--warning); }
+        .loading { text-align: center; padding: 40px; color: var(--gray-500); }
+        .spinner { border: 3px solid var(--gray-200); border-top: 3px solid var(--primary); border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--gray-400); }
+        @media (max-width: 768px) {
+            .container { padding: 20px; }
+            .filtros-bar { flex-direction: column; align-items: stretch; }
+            .modal .info-grid { grid-template-columns: 1fr; }
+            table { font-size: .85em; }
+            th, td { padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <div id="sidebar-container"></div>
+        <div class="main-content">
+            <div id="topbar-container" class="topbar"></div>
+            <div class="content">
+                <div class="container">
+                    <div class="page-header">
+                        <h1>📊 Cierres de Turno</h1>
+                        <p style="color: var(--gray-500); margin-top: 8px;">Consulta el historial de cierres de caja.</p>
+                    </div>
+
+                    <div class="card">
+                        <div class="filtros-bar">
+                            <div class="form-group">
+                                <label>Desde</label>
+                                <input type="date" id="filtroDesde">
+                            </div>
+                            <div class="form-group">
+                                <label>Hasta</label>
+                                <input type="date" id="filtroHasta">
+                            </div>
+                            <div class="form-group" id="posFilterContainer" style="display:none;">
+                                <label>POS</label>
+                                <select id="filtroPOS">
+                                    <option value="">Todos los POS</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-primary" onclick="cargarCierres()">🔍 Filtrar</button>
+                        </div>
+
+                        <div id="loading" class="loading" style="display:none;">
+                            <div class="spinner"></div>
+                            <p>Cargando cierres...</p>
+                        </div>
+
+                        <div id="tableContainer" class="table-container" style="display:none;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Fecha</th>
+                                        <th>POS</th>
+                                        <th>Cajero</th>
+                                        <th>Ventas totales</th>
+                                        <th>Efectivo esperado</th>
+                                        <th>Efectivo contado</th>
+                                        <th>Diferencia</th>
+                                        <th>Retiro</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody"></tbody>
+                            </table>
+                        </div>
+
+                        <div id="emptyState" class="empty-state" style="display:none;">
+                            <div class="icon">📊</div>
+                            <h3>No hay cierres registrados</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de detalle del cierre -->
+    <div class="modal-overlay" id="modalCierre">
+        <div class="modal">
+            <h2 id="modalCierreTitulo">Detalle del cierre</h2>
+            <div id="modalCierreContenido"></div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModalCierre()">Cerrar</button>
+                <button class="btn btn-primary" onclick="imprimirCierre()">🖨️ Imprimir</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/sidebar.js"></script>
+    <script>
+        let currentUser = null;
+        let esAdmin = false;
+        let cierreSeleccionado = null;
+
+        (async () => {
+            currentUser = await initLayout('📊 Cierres de Turno', 'Historial de cierres de caja');
+            if (!currentUser) return;
+
+            const rol = (currentUser.role || '').trim().toLowerCase();
+            esAdmin = rol === 'admin' || rol === 'warehouse_manager';
+
+            if (esAdmin) {
+                document.getElementById('posFilterContainer').style.display = 'block';
+                await cargarPOS();
+            } else if (rol === 'cashier') {
+                // Cajero: solo ve sus cierres
+            } else {
+                showToast('No tienes permiso para ver esta página', 'error');
+                setTimeout(() => window.location.href = '/panel', 1500);
+                return;
+            }
+
+            await cargarCierres();
+        })();
+
+        async function cargarPOS() {
+            try {
+                const pos = await apiFetch('/pos/locations?active_only=true');
+                const select = document.getElementById('filtroPOS');
+                select.innerHTML = '<option value="">Todos los POS</option>' +
+                    pos.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+            } catch (e) {
+                console.warn('Error al cargar POS:', e.message);
+            }
+        }
+
+        async function cargarCierres() {
+            const loading = document.getElementById('loading');
+            const tableContainer = document.getElementById('tableContainer');
+            const empty = document.getElementById('emptyState');
+
+            loading.style.display = 'block';
+            tableContainer.style.display = 'none';
+            empty.style.display = 'none';
+
+            try {
+                const desde = document.getElementById('filtroDesde').value;
+                const hasta = document.getElementById('filtroHasta').value;
+                const posId = document.getElementById('filtroPOS')?.value || '';
+
+                let url = '/cash/closures';
+                const params = new URLSearchParams();
+                if (desde) params.set('start_date', desde);
+                if (hasta) params.set('end_date', hasta);
+                if (posId) params.set('pos_id', posId);
+                if (params.toString()) url += '?' + params.toString();
+
+                const cierres = await apiFetch(url);
+                loading.style.display = 'none';
+
+                if (!cierres || !cierres.length) {
+                    empty.style.display = 'block';
+                    return;
+                }
+
+                document.getElementById('tbody').innerHTML = cierres.map(c => {
+                    const diffClass = Math.abs(c.difference) < 0.01 ? 'badge-ok' :
+                                     c.difference > 0 ? 'badge-diff' : 'badge-error';
+                    return `
+                        <tr>
+                            <td>#${c.id}</td>
+                            <td>${new Date(c.closure_date).toLocaleString('es-ES')}</td>
+                            <td>${escapeHtml(c.pos_name)}</td>
+                            <td>${escapeHtml(c.cashier_name)}</td>
+                            <td><strong>$${c.total_sales.toFixed(2)}</strong></td>
+                            <td>$${c.expected_cash.toFixed(2)}</td>
+                            <td>$${c.counted_cash.toFixed(2)}</td>
+                            <td><span class="badge ${diffClass}">$${c.difference.toFixed(2)}</span></td>
+                            <td>${c.withdrawal_request ? `$${c.withdrawal_request.amount.toFixed(2)} (${c.withdrawal_request.status})` : '—'}</td>
+                            <td>
+                                <button class="btn btn-secondary btn-sm" onclick="verDetalle(${c.id})">👁️ Ver</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                tableContainer.style.display = 'block';
+            } catch (e) {
+                loading.style.display = 'none';
+                showToast('Error al cargar cierres: ' + e.message, 'error');
+                empty.style.display = 'block';
+            }
+        }
+
+        async function verDetalle(id) {
+            try {
+                const cierres = await apiFetch('/cash/closures');
+                const cierre = cierres.find(c => c.id === id);
+                if (!cierre) return;
+
+                cierreSeleccionado = cierre;
+
+                document.getElementById('modalCierreTitulo').textContent = `Cierre #${cierre.id}`;
+                document.getElementById('modalCierreContenido').innerHTML = `
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="label">Fecha</div>
+                            <div class="value">${new Date(cierre.closure_date).toLocaleString('es-ES')}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="label">POS</div>
+                            <div class="value">${escapeHtml(cierre.pos_name)}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="label">Cajero</div>
+                            <div class="value">${escapeHtml(cierre.cashier_name)}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="label">Ventas totales</div>
+                            <div class="value">$${cierre.total_sales.toFixed(2)}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="label">Efectivo esperado</div>
+                            <div class="value">$${cierre.expected_cash.toFixed(2)}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="label">Efectivo contado</div>
+                            <div class="value">$${cierre.counted_cash.toFixed(2)}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="label">Diferencia</div>
+                            <div class="value" style="color:${Math.abs(cierre.difference) < 0.01 ? 'var(--success)' : 'var(--danger)'}">$${cierre.difference.toFixed(2)}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="label">Retiro</div>
+                            <div class="value">${cierre.withdrawal_request ? `$${cierre.withdrawal_request.amount.toFixed(2)} (${cierre.withdrawal_request.status})` : '—'}</div>
+                        </div>
+                    </div>
+
+                    <h3 style="margin: 20px 0 10px; font-size: 1rem;">Desglose por producto</h3>
+                    <table class="product-table">
+                        <thead>
+                            <tr><th>Producto</th><th>Cantidad</th><th>Total</th></tr>
+                        </thead>
+                        <tbody>
+                            ${cierre.product_breakdown.map(p => `
+                                <tr>
+                                    <td>${escapeHtml(p.product_name)}</td>
+                                    <td>${p.quantity}</td>
+                                    <td>$${p.total.toFixed(2)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+
+                    ${cierre.notes ? `<p style="margin-top: 15px;"><strong>Notas:</strong> ${escapeHtml(cierre.notes)}</p>` : ''}
+                `;
+
+                document.getElementById('modalCierre').classList.add('active');
+            } catch (e) {
+                showToast('Error al cargar detalle: ' + e.message, 'error');
+            }
+        }
+
+        function cerrarModalCierre() {
+            document.getElementById('modalCierre').classList.remove('active');
+            cierreSeleccionado = null;
+        }
+
+        function imprimirCierre() {
+            if (!cierreSeleccionado) return;
+            const c = cierreSeleccionado;
+            const ventana = window.open('', '_blank');
+            ventana.document.write(`
+                <html><head><title>Cierre #${c.id}</title>
+                <style>
+                    body { font-family: Arial; max-width: 700px; margin: 0 auto; padding: 20px; }
+                    h1 { text-align: center; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 12px; }
+                    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+                    th { background: #f0f0f0; }
+                    .firma { margin-top: 50px; text-align: center; border-top: 1px solid #000; width: 200px; margin-left: auto; margin-right: auto; padding-top: 5px; }
+                </style></head><body>
+                <h1>📊 Cierre de Turno #${c.id}</h1>
+                <p><strong>Fecha:</strong> ${new Date(c.closure_date).toLocaleString('es-ES')}</p>
+                <p><strong>POS:</strong> ${c.pos_name}</p>
+                <p><strong>Cajero:</strong> ${c.cashier_name}</p>
+                <p><strong>Ventas totales:</strong> $${c.total_sales.toFixed(2)}</p>
+                <p><strong>Efectivo esperado:</strong> $${c.expected_cash.toFixed(2)}</p>
+                <p><strong>Efectivo contado:</strong> $${c.counted_cash.toFixed(2)}</p>
+                <p><strong>Diferencia:</strong> $${c.difference.toFixed(2)}</p>
+                <p><strong>Retiro:</strong> ${c.withdrawal_request ? `$${c.withdrawal_request.amount.toFixed(2)} (${c.withdrawal_request.status})` : '—'}</p>
+                <h3>Desglose por producto</h3>
+                <table>
+                    <thead><tr><th>Producto</th><th>Cantidad</th><th>Total</th></tr></thead>
+                    <tbody>
+                        ${c.product_breakdown.map(p => `<tr><td>${p.product_name}</td><td>${p.quantity}</td><td>$${p.total.toFixed(2)}</td></tr>`).join('')}
+                    </tbody>
+                </table>
+                <div class="firma">Firma del cajero</div>
+                </body></html>
+            `);
+            ventana.document.close();
+            ventana.print();
+        }
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({
+                '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+            }[c]));
+        }
+    </script>
+</body>
+</html>

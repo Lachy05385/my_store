@@ -236,3 +236,44 @@ class InventoryAlert(BaseModel):
     alert_type: str  # "low_stock" | "out_of_stock"
     
     
+
+class CashClosureBase(BaseModel):
+    pos_location_id: int
+    cashier_id: int
+    expected_cash: float
+    counted_cash: float
+    difference: float
+    total_sales: float
+    cash_sales: float
+    transfer_sales: float
+    total_withdrawals: float
+    notes: Optional[str] = None
+
+class CashClosureCreate(CashClosureBase):
+    pass
+
+class CashClosureResponse(CashClosureBase):
+    id: int
+    closure_date: datetime
+    withdrawal_request_id: Optional[int] = None
+    pos_name: Optional[str] = None
+    cashier_name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+        
+        
+from typing import List, Optional
+from pydantic import BaseModel
+
+class PhysicalCountItem(BaseModel):
+    product_id: int
+    counted_quantity: float  # cantidad contada físicamente
+
+class PhysicalCountClose(BaseModel):
+    items: List[PhysicalCountItem]
+    cash_counted: Optional[float] = None  # efectivo contado (opcional)
+    transfer_amount: Optional[float] = 0.0  # <-- NUEVO
+    notes: Optional[str] = None
+    
+    

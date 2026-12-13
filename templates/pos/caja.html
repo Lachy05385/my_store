@@ -498,13 +498,16 @@
         let carrito = [];
         let currentUser = null;
         let transferenciasPendientes = [];
+     
 
         // ========== INICIALIZACIÓN ==========
         (async () => {
             currentUser = await initLayout('💰 Caja', 'Punto de venta');
             if (!currentUser) return;
+            
 
             const rol = (currentUser.role || '').trim().toLowerCase();
+
             if (rol !== 'cashier') {
                 showToast('Solo los cajeros pueden acceder a la caja', 'error');
                 setTimeout(() => window.location.href = '/panel', 1500);
@@ -516,13 +519,34 @@
                 showToast('No tienes un POS asignado. Contacta al administrador.', 'error');
                 return;
             }
-
+            
             await Promise.all([cargarStockPOS(), cargarTransferenciasPendientes()]);
             setInterval(cargarTransferenciasPendientes, 30000);
         })();
 
         // ========== CARGAR PRODUCTOS ==========
         async function cargarStockPOS() {
+            try {
+                const stock = await apiFetch(`/pos/${posId}/stock`);
+                console.log('Stock recibido:', stock);
+                productos = stock
+                    .filter(s => Number(s.quantity) > 0)
+                    .map(s => ({
+                        id: s.product_id,
+                        name: s.product?.name || 'Producto',
+                        sku: s.product?.sku || '',
+                        price: parseFloat(s.product?.price || 0),
+                        stock: parseFloat(s.quantity),
+                    }));
+                    console.log('Productos mapeados:', productos);
+                renderProductos();
+            } catch (e) {
+                console.error('Error cargando stock:', e);
+                showToast('Error al cargar productos: ' + e.message, 'error');
+            }
+        }
+
+        async function cargarServiciosPOS() {
             try {
                 const stock = await apiFetch(`/pos/${posId}/stock`);
                 productos = stock
@@ -540,7 +564,6 @@
                 showToast('Error al cargar productos: ' + e.message, 'error');
             }
         }
-
         // ========== TRANSFERENCIAS PENDIENTES ==========
         async function cargarTransferenciasPendientes() {
             try {
