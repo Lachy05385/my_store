@@ -280,7 +280,7 @@ def read_cash_withdrawals(
 
 # ==================== SOLICITUDES DE RETIRO ====================
 
-'''@router.get("/withdrawal-requests", response_model=List[CashWithdrawalRequestWithDetails])
+@router.get("/withdrawal-requests", response_model=List[CashWithdrawalRequestWithDetails])
 def read_withdrawal_requests(
     status: Optional[str] = Query(None, description="pending, approved, rejected, completed"),
     pos_location_id: Optional[int] = Query(None),
@@ -333,7 +333,7 @@ def read_withdrawal_requests(
             pos_location_name=r.pos_location.name if r.pos_location else "",
         ))
 
-    return result'''
+    return result
 
 @router.post("/withdrawal-requests", response_model=CashWithdrawalRequestWithDetails)
 def create_withdrawal_request(
@@ -402,7 +402,7 @@ def create_withdrawal_request(
 
 
 
-@router.get("/withdrawal-requests", response_model=List[CashWithdrawalRequestWithDetails])
+'''@router.get("/withdrawal-requests", response_model=List[CashWithdrawalRequestWithDetails])
 def read_withdrawal_requests(
     status: Optional[str] = Query(None, description="pending, approved, rejected, completed"),
     pos_location_id: Optional[int] = Query(None),
@@ -455,7 +455,7 @@ def read_withdrawal_requests(
             pos_location_name=r.cash_register.pos_location.name if r.cash_register else "",
         ))
 
-    return result
+    return result'''
 
 
 '''@router.post("/register/{pos_id}/close-turn")
