@@ -98,19 +98,29 @@ class WarehouseStockWithProduct(WarehouseStock):
         from_attributes = True
 
 # POS Location Schemas
+# ==================== POS LOCATION ====================
+
 class POSLocationBase(BaseModel):
     name: str
-    address: str
+    address: Optional[str] = None
+    pos_type: Optional[str] = "products"  # "products", "services", "both"
+
 
 class POSLocationCreate(POSLocationBase):
+    
     pass
 
+
 class POSLocationUpdate(BaseModel):
+    
     name: Optional[str] = None
     address: Optional[str] = None
+    pos_type: Optional[str] = None
     is_active: Optional[bool] = None
 
+
 class POSLocation(POSLocationBase):
+    
     id: int
     is_active: bool
     created_at: datetime
@@ -343,3 +353,86 @@ class PurchaseEntryCreateWithItems(BaseModel):
     
     class Config:
             from_attributes = True
+            
+# sCHEMAS DE DEVIOLUCIONES 
+
+from pydantic import BaseModel, Field
+from typing import Optional
+from datetime import datetime
+
+class ProductReturnItem(BaseModel):
+    product_id: int
+    quantity: float = Field(..., gt=0)
+    reason: str = "other"
+    notes: Optional[str] = None
+
+class ProductReturnCreate(BaseModel):
+    pos_location_id: int
+    items: list[ProductReturnItem]
+
+class ProductReturnAuthorize(BaseModel):
+    status: str  # "approved" o "rejected"
+    rejection_reason: Optional[str] = None
+
+class ProductReturnResponse(BaseModel):
+    id: int
+    return_number: str
+    pos_location_id: int
+    pos_name: Optional[str] = None
+    cashier_id: int
+    cashier_name: Optional[str] = None
+    product_id: int
+    product_name: Optional[str] = None
+    product_sku: Optional[str] = None
+    quantity: float
+    reason: str
+    notes: Optional[str] = None
+    status: str
+    requested_at: datetime
+    authorized_by_id: Optional[int] = None
+    authorized_by_name: Optional[str] = None
+    authorized_at: Optional[datetime] = None
+    rejection_reason: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+        
+        
+# returns 
+
+class ProductReturnItem(BaseModel):
+    product_id: int
+    quantity: float = Field(..., gt=0)
+    reason: str = "other"
+    notes: Optional[str] = None
+
+class ProductReturnCreate(BaseModel):
+    pos_location_id: int
+    items: list[ProductReturnItem]
+
+class ProductReturnAuthorize(BaseModel):
+    status: str
+    rejection_reason: Optional[str] = None
+
+class ProductReturnResponse(BaseModel):
+    id: int
+    return_number: str
+    pos_location_id: int
+    pos_name: Optional[str] = None
+    cashier_id: int
+    cashier_name: Optional[str] = None
+    product_id: int
+    product_name: Optional[str] = None
+    product_sku: Optional[str] = None
+    quantity: float
+    reason: str
+    notes: Optional[str] = None
+    status: str
+    requested_at: datetime
+    authorized_by_id: Optional[int] = None
+    authorized_by_name: Optional[str] = None
+    authorized_at: Optional[datetime] = None
+    rejection_reason: Optional[str] = None
+
+    class Config:
+        from_attributes = True

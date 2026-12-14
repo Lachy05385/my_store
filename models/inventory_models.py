@@ -85,6 +85,7 @@ class POSLocation(Base):
     name = Column(String, index=True)
     address = Column(String)
     is_active = Column(Boolean, default=True)
+    pos_type = Column(String(20), default="products")  # "products", "services", "both"
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     
     # COMENTAR relaciones
@@ -262,4 +263,42 @@ class TransferItem(Base):
     received_quantity = Column(Integer, nullable=True)
 
     transfer = relationship("Transfer", back_populates="items")
+    product = relationship("Product")
+    
+    
+# RETORNO DE PRODUCOTOS AL ALMACEN 
+class ReturnReason(str, Enum):
+    EXPIRATION = "expiration"       # vencimiento
+    DAMAGE = "damage"               # daño
+    DEFECTIVE = "defective"         # defectuoso
+    OTHER = "other"                 # otro
+
+
+class ReturnStatus(str, Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class ProductReturn(Base):
+    __tablename__ = "product_returns"
+
+    id = Column(Integer, primary_key=True, index=True)
+    return_number = Column(String(20), unique=True, nullable=False, index=True)
+    pos_location_id = Column(Integer, ForeignKey("pos_locations.id"), nullable=False)
+    cashier_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
+    quantity = Column(Numeric(10, 3), nullable=False)
+    reason = Column(String(20), nullable=False, default=ReturnReason.OTHER.value)
+    notes = Column(Text, nullable=True)
+    status = Column(String(20), default=ReturnStatus.PENDING.value, nullable=False)
+    requested_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    authorized_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    authorized_at = Column(DateTime, nullable=True)
+    rejection_reason = Column(Text, nullable=True)
+
+    # Relaciones
+    pos_location = relationship("POSLocation")
+    cashier = relationship("User", foreign_keys=[cashier_id])
+    authorized_by = relationship("User", foreign_keys=[authorized_by_id])
     product = relationship("Product")

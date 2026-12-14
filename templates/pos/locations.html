@@ -80,11 +80,12 @@ body { font-family:'Segoe UI',Tahoma,sans-serif; background:#f0f2f5; min-height:
 .modal .form-group { display:flex; flex-direction:column; gap:8px; margin-bottom:18px; }
 .modal label { font-weight:700; color:#2d3748; font-size:.9em; }
 .modal label .req { color:#f56565; }
-.modal input, .modal textarea {
+.modal input, .modal textarea, .modal select {
     padding:12px 16px; border:2px solid #e2e8f0; border-radius:10px;
     font-size:1em; font-family:inherit; outline:none; transition:border-color .2s;
+    background:white;
 }
-.modal input:focus, .modal textarea:focus { border-color:#667eea; }
+.modal input:focus, .modal textarea:focus, .modal select:focus { border-color:#667eea; }
 .modal textarea { resize:vertical; min-height:70px; }
 .modal-actions { display:flex; gap:12px; justify-content:flex-end; margin-top:25px; }
 
@@ -110,7 +111,6 @@ body { font-family:'Segoe UI',Tahoma,sans-serif; background:#f0f2f5; min-height:
             <a href="/inventario/entradas">📥 Entradas</a>
             <a href="/inventario/stock">📊 Stock</a>
             <a href="/proveedores">🏢 Proveedores</a>
-           <!--<a href="/pos/locations" class="active">🏪 Puntos de Venta</a>-->
         </div>
     </div>
     <div class="user-info">
@@ -154,6 +154,14 @@ body { font-family:'Segoe UI',Tahoma,sans-serif; background:#f0f2f5; min-height:
             <div class="form-group">
                 <label>Dirección</label>
                 <textarea name="address" rows="2" placeholder="Calle, número, referencia..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>Tipo de POS</label>
+                <select name="pos_type" id="posTypeSelect">
+                    <option value="products">📦 Productos (con inventario)</option>
+                    <option value="services">🛠️ Servicios (sin inventario)</option>
+                    <option value="both">📦🛠️ Ambos</option>
+                </select>
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn btn-secondary" onclick="cerrarModal()">Cancelar</button>
@@ -260,7 +268,6 @@ async function cargarPOS() {
     document.getElementById('emptyState').style.display = 'none';
 
     try {
-        // Traemos TODOS (activos + inactivos) para poder reactivarlos
         const pos = await apiFetch(`${BASE_URL}/pos/locations?active_only=false`);
         document.getElementById('loading').style.display = 'none';
 
@@ -269,43 +276,51 @@ async function cargarPOS() {
             return;
         }
 
-        // Ordenar: activos primero
         const ordenados = [...pos].sort((a, b) => {
             if (a.is_active === b.is_active) return a.id - b.id;
             return a.is_active ? -1 : 1;
         });
 
-        document.getElementById('grid').innerHTML = ordenados.map(p => `
-            <div class="card ${p.is_active ? '' : 'inactive'}">
-                <div class="card-header">
-                    <div class="card-title">${escapeHtml(p.name)}</div>
-                    <div class="card-id">#${p.id}</div>
+        document.getElementById('grid').innerHTML = ordenados.map(p => {
+            const typeLabel = p.pos_type === 'products' ? '📦 Productos' :
+                              p.pos_type === 'services' ? '🛠️ Servicios' : '📦🛠️ Ambos';
+            return `
+                <div class="card ${p.is_active ? '' : 'inactive'}">
+                    <div class="card-header">
+                        <div class="card-title">${escapeHtml(p.name)}</div>
+                        <div class="card-id">#${p.id}</div>
+                    </div>
+                    <div class="card-address">
+                        ${p.address ? escapeHtml(p.address) : '<span style="color:#cbd5e0;">Sin dirección</span>'}
+                    </div>
+                    <div style="margin-top: 8px;">
+                        <span class="badge" style="background: var(--gray-100); color: var(--gray-700);">
+                            ${typeLabel}
+                        </span>
+                    </div>
+                    <div class="card-footer">
+                        <span class="badge ${p.is_active ? 'badge-active' : 'badge-inactive'}">
+                            ${p.is_active ? '✅ Activo' : '⏸ Inactivo'}
+                        </span>
+                        <span class="card-date">${fecha(p.created_at)}</span>
+                    </div>
+                    <div class="card-actions">
+                        ${p.is_active ? `
+                            <button class="btn-sm btn-edit" onclick='abrirModalEditar(${JSON.stringify(p).replace(/'/g, "&#39;")})'>
+                                ✏️ Editar
+                            </button>
+                            <button class="btn-sm btn-delete" onclick='abrirConfirm(${JSON.stringify(p).replace(/'/g, "&#39;")})'>
+                                🗑️ Desactivar
+                            </button>
+                        ` : `
+                            <button class="btn-sm btn-reactivate" onclick="reactivar(${p.id}, '${escapeHtml(p.name).replace(/'/g,"\\'")}')">
+                                ✅ Reactivar
+                            </button>
+                        `}
+                    </div>
                 </div>
-                <div class="card-address">
-                    ${p.address ? escapeHtml(p.address) : '<span style="color:#cbd5e0;">Sin dirección</span>'}
-                </div>
-                <div class="card-footer">
-                    <span class="badge ${p.is_active ? 'badge-active' : 'badge-inactive'}">
-                        ${p.is_active ? '✅ Activo' : '⏸ Inactivo'}
-                    </span>
-                    <span class="card-date">${fecha(p.created_at)}</span>
-                </div>
-                <div class="card-actions">
-                    ${p.is_active ? `
-                        <button class="btn-sm btn-edit" onclick='abrirModalEditar(${JSON.stringify(p).replace(/'/g, "&#39;")})'>
-                            ✏️ Editar
-                        </button>
-                        <button class="btn-sm btn-delete" onclick='abrirConfirm(${JSON.stringify(p).replace(/'/g, "&#39;")})'>
-                            🗑️ Desactivar
-                        </button>
-                    ` : `
-                        <button class="btn-sm btn-reactivate" onclick="reactivar(${p.id}, '${escapeHtml(p.name).replace(/'/g,"\\'")}')">
-                            ✅ Reactivar
-                        </button>
-                    `}
-                </div>
-            </div>
-        `).join('');
+            `;
+        }).join('');
 
         document.getElementById('grid').style.display = 'grid';
     } catch (e) {
@@ -320,6 +335,7 @@ function abrirModalCrear() {
     const form = document.getElementById('formPOS');
     form.reset();
     form.pos_id.value = '';
+    document.getElementById('posTypeSelect').value = 'products';
     document.getElementById('btnGuardar').textContent = '💾 Crear';
     document.getElementById('modal').classList.add('active');
     document.querySelector('#formPOS input[name="name"]').focus();
@@ -331,6 +347,7 @@ function abrirModalEditar(pos) {
     form.pos_id.value = pos.id;
     form.name.value = pos.name || '';
     form.address.value = pos.address || '';
+    document.getElementById('posTypeSelect').value = pos.pos_type || 'products';
     document.getElementById('btnGuardar').textContent = '💾 Guardar cambios';
     document.getElementById('modal').classList.add('active');
     document.querySelector('#formPOS input[name="name"]').focus();
@@ -355,7 +372,8 @@ document.getElementById('formPOS').addEventListener('submit', async (e) => {
 
     const payload = {
         name: form.name.value.trim(),
-        address: form.address.value.trim() || null
+        address: form.address.value.trim() || null,
+        pos_type: form.pos_type.value || 'products',
     };
 
     const url = esEdicion
