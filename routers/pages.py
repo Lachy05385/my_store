@@ -38,6 +38,46 @@ async def portafolio_page():
     return FileResponse("templates/portafolio.html")'''
 
 
+
+
+@router.get("/proveedores", include_in_schema=False)
+def page_proveedores():
+    return FileResponse("templates/proveedores/lista.html")
+
+
+@router.get("/proveedores/nuevo", include_in_schema=False)
+def page_proveedor_nuevo():
+    return FileResponse("templates/proveedores/form.html")
+
+
+@router.get("/proveedores/{proveedor_id}/editar", include_in_schema=False)
+def page_proveedor_editar(proveedor_id: int):
+    return FileResponse("templates/proveedores/form.html")
+
+
+#POS
+# ========== POS LOCATIONS ==========
+@router.get("/pos/cierre-turno", include_in_schema=False)
+def page_cierre_turno():
+    return FileResponse("templates/pos/cierre_turno.html")
+
+@router.get("/pos/stock", include_in_schema=False)
+def page_pos_stock():
+    return FileResponse("templates/pos/stock.html")
+
+
+@router.get("/locations", include_in_schema=False)
+def page_pos_locations():
+    return FileResponse("templates/locations.html")
+
+@router.get("/pos/caja", include_in_schema=False)
+def page_pos_caja():
+    return FileResponse("templates/pos/caja.html")
+
+
+
+
+
 # ========== INVENTARIO (sin Depends) ==========
 
 
@@ -140,38 +180,4 @@ def page_admin_dashboard():
 
 # ========== PROVEEDORES ==========
 
-
-@router.get("/proveedores", include_in_schema=False)
-def page_proveedores():
-    return FileResponse("templates/proveedores/lista.html")
-
-
-@router.get("/proveedores/nuevo", include_in_schema=False)
-def page_proveedor_nuevo():
-    return FileResponse("templates/proveedores/form.html")
-
-
-@router.get("/proveedores/{proveedor_id}/editar", include_in_schema=False)
-def page_proveedor_editar(proveedor_id: int):
-    return FileResponse("templates/proveedores/form.html")
-
-
-#POS
-# ========== POS LOCATIONS ==========
-@router.get("/pos/cierre-turno", include_in_schema=False)
-def page_cierre_turno():
-    return FileResponse("templates/pos/cierre_turno.html")
-
-@router.get("/pos/stock", include_in_schema=False)
-def page_pos_stock():
-    return FileResponse("templates/pos/stock.html")
-
-
-@router.get("/locations", include_in_schema=False)
-def page_pos_locations():
-    return FileResponse("templates/pos/locations.html")
-
-@router.get("/pos/caja", include_in_schema=False)
-def page_pos_caja():
-    return FileResponse("templates/pos/caja.html")
 

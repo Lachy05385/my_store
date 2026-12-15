@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime
 import uvicorn
 import os
-
+#from routers import returns
 # Importar componentes de la base de datos
 from database.database import engine, Base, get_db
 
@@ -65,6 +65,9 @@ app.include_router(warehouse.router)
 app.include_router(pos.router)
 app.include_router(cash.router)
 app.include_router(suppliers.router)
+#app.include_router(returns.router)
+
+
 
 # ========== ROUTER PÁGINAS HTML (al final) ==========
 app.include_router(pages.router)

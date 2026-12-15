@@ -203,14 +203,14 @@
 
         (async () => {
             const user = await initLayout('🔒 Cierre de Turno', 'Verificar efectivo y cerrar');
-            console.log(user)
+            
             if (!user) return;
 
 
 
 
             const rol = (user.role || '').trim().toUpperCase();
-            if (rol !== 'CASHIER' || rol !== 'cashier') {
+            if (rol !== 'CASHIER') {
                 showToast('Solo los cajeros pueden cerrar turno', 'error');
                 setTimeout(() => window.location.href = '/panel', 1500);
                 return;
@@ -233,7 +233,7 @@
                 const data = await apiFetch(`/cash/register/${posId}/summary`);
                 resumen = data;
 
-                cosole.log("Efectivo en caja, "+resumen)
+                
 
                 // Mostrar alerta si hay transferencias pendientes
                 if (data.pending_transfers > 0 || data.pending_withdrawals > 0) {
@@ -431,18 +431,7 @@
                 btn.textContent = 'Cerrar turno';
             }
         }
-        function showToast(msg, type) {
-            // Ya existe en sidebar.js, pero por si acaso
-            if (typeof window.showToast === 'function') {
-                window.showToast(msg, type);
-                return;
-            }
-            const t = document.createElement('div');
-            t.className = `toast toast-${type}`;
-            t.textContent = msg;
-            document.body.appendChild(t);
-            setTimeout(() => t.remove(), 3000);
-        }
+        
     </script>
 </body>
 </html>

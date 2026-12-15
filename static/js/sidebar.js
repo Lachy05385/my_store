@@ -13,6 +13,7 @@ const Sidebar = {
                 { href: '/inventario/stock/consolidado', icon: '📈', label: 'Stock Consolidado' },
                 { href: '/inventario/conduces', icon: '🖨️', label: 'Conduces' },
                 { href: '/cash/admin/dashboard', icon: '📊', label: 'Dashboard' },
+                { href: '/pos/locations', icon: '🏪', label: 'Gestionar POS' },
 
             ]},
             { section: 'Compras', links: [
@@ -20,7 +21,7 @@ const Sidebar = {
                 { href: '/proveedores', icon: '🏢', label: 'Proveedores' },
             ]},
             { section: 'Puntos de Venta', links: [
-                { href: '/locations', icon: '🏪', label: 'Gestionar POS' },
+                { href: '/pos/locations', icon: '🏪', label: 'Gestionar POS' },
                 { href: '/transferencias', icon: '🔄', label: 'Transferencias' },
                 { href: '/cash/registers', icon: '💰', label: 'Cajas' },
                 { href: '/pos/withdrawal-requests', icon: '💸', label: 'Mis Retiros' },
@@ -40,6 +41,7 @@ const Sidebar = {
                 { href: '/inventario/entradas', icon: '📥', label: 'Entradas' },
                 { href: '/proveedores', icon: '🏢', label: 'Proveedores' },
                 { href: '/inventario/conduces', icon: '🖨️', label: 'Conduces' },
+                { href: '/pos/locations', icon: '🏪', label: 'Gestionar POS' },
                 { href: '/cash/withdrawal-requests/approve', icon: '🔐', label: 'Autorizar Retiros' }, 
                 { href: '/pos/conteo-fisico', icon: '📋', label: 'Conteo Físico' },
                 

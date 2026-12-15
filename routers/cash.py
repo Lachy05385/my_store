@@ -402,7 +402,7 @@ def create_withdrawal_request(
 
 
 
-@router.get("/withdrawal-requests", response_model=List[CashWithdrawalRequestWithDetails])
+'''@router.get("/withdrawal-requests", response_model=List[CashWithdrawalRequestWithDetails])
 def read_withdrawal_requests(
     status: Optional[str] = Query(None, description="pending, approved, rejected, completed"),
     pos_location_id: Optional[int] = Query(None),
@@ -455,10 +455,10 @@ def read_withdrawal_requests(
             pos_location_name=r.cash_register.pos_location.name if r.cash_register else "",
         ))
 
-    return result
+    return result'''
 
 
-@router.post("/register/{pos_id}/close-turn")
+'''@router.post("/register/{pos_id}/close-turn")
 def close_turn(
     pos_id: int,
     data: dict,
@@ -593,7 +593,7 @@ def close_turn(
         withdrawal_request_id=closure.withdrawal_request_id,
         pos_name=register.pos_location.name if register.pos_location else None,
         cashier_name=current_user.full_name,
-    )
+    )'''
 from datetime import date, time
 
 @router.get("/closures")
