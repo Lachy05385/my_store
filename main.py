@@ -17,7 +17,7 @@ from models.cash_models import Base as CashBase
 
 
 # Importar routers
-from routers import auth, users, categories, warehouse, pos, cash, suppliers, pages, returns
+from routers import auth, users, categories, warehouse, pos, cash, suppliers, pages, returns,adjustments
 
 # Crear todas las tablas en la base de datos
 Base.metadata.create_all(bind=engine)
@@ -66,6 +66,7 @@ app.include_router(pos.router)
 app.include_router(cash.router)
 app.include_router(suppliers.router)
 app.include_router(returns.router)
+app.include_router(adjustments.router)
 
 
 

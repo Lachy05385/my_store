@@ -25,3 +25,22 @@ class PurchaseEntryStatus(str, Enum):
     PARTIAL = "partial"
     PAID = "paid"
     CANCELLED = "cancelled"
+
+
+
+class AdjustmentType(str, Enum):
+    SHORTAGE = "shortage"    # faltante
+    SURPLUS = "surplus"      # sobrante
+
+class AdjustmentReason(str, Enum):
+    DAMAGE = "damage"          # deterioro
+    EXPIRATION = "expiration"  # vencimiento
+    SHORTAGE = "shortage"      # faltante en conteo
+    SURPLUS = "surplus"        # sobrante en conteo
+    OTHER = "other"            # otro
+
+class AdjustmentStatus(str, Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    

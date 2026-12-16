@@ -263,8 +263,7 @@ class CashClosureResponse(CashClosureBase):
         from_attributes = True
         
         
-from typing import List, Optional
-from pydantic import BaseModel
+
 
 class PhysicalCountItem(BaseModel):
     product_id: int

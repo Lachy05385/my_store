@@ -6,6 +6,7 @@ from models.inventory_models import Supplier
 from .enums import DocumentType, PurchaseOrderStatus
 from pydantic import PlainSerializer
 from typing import Annotated
+from enum import Enum
 
 DecimalFloat = Annotated[Decimal, PlainSerializer(lambda v: float(v), return_type=float)]
 
@@ -436,3 +437,41 @@ class ProductReturnResponse(BaseModel):
 
     class Config:
         from_attributes = True
+        
+        
+# ====  ADJUST ========
+
+    
+    
+# schemas/inventory_schemas.py - add
+
+class AdjustmentCreate(BaseModel):
+    product_id: int
+    adjustment_type: str  # "shortage" | "surplus"
+    quantity: float = Field(..., gt=0)
+    reason: str
+    notes: Optional[str] = None
+
+class AdjustmentAuthorize(BaseModel):
+    status: str  # "approved" | "rejected"
+    rejection_reason: Optional[str] = None
+
+class AdjustmentResponse(BaseModel):
+    id: int
+    adjustment_number: str
+    product_id: int
+    product_name: Optional[str] = None
+    product_sku: Optional[str] = None
+    adjustment_type: str
+    quantity: float
+    reason: str
+    notes: Optional[str] = None
+    status: str
+    requested_by_id: int
+    requested_by_name: Optional[str] = None
+    requested_at: datetime
+    authorized_by_id: Optional[int] = None
+    authorized_by_name: Optional[str] = None
+    authorized_at: Optional[datetime] = None
+    rejection_reason: Optional[str] = None
+    current_stock: Optional[float] = None  # stock actual del producto en almacén

@@ -182,8 +182,14 @@ def page_admin_dashboard():
 
 
 
+# ========== ajustes ==========
+@router.get("/ajustes", include_in_schema=False)
+def page_ajustes():
+    return FileResponse("templates/inventario/ajustes.html")
 
-
+@router.get("/ajustes/autorizar", include_in_schema=False)
+def page_ajustes_autorizar():
+    return FileResponse("templates/inventario/ajustes_approve.html")
 
 
 # ========== PROVEEDORES ==========
