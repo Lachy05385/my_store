@@ -5,11 +5,13 @@ router = APIRouter(tags=["pages"])
 
 
 # ========== PÁGINAS GENERALES ==========
+'''@router.get("/", include_in_schema=False)
+async def landing():
+    return FileResponse("templates/index.html")'''
+
 @router.get("/", include_in_schema=False)
 async def landing():
-    return FileResponse("templates/index.html")
-
-
+    return FileResponse("templates/landing.html")
 
 
 
@@ -75,8 +77,14 @@ def page_pos_caja():
     return FileResponse("templates/pos/caja.html")
 
 
+@router.get("/pos/devoluciones", include_in_schema=False)
+def page_pos_devoluciones():
+    return FileResponse("templates/pos/devoluciones.html")
 
 
+@router.get("/pos/devoluciones/autorizar", include_in_schema=False)
+def page_devoluciones_autorizar():
+    return FileResponse("templates/pos/devoluciones_approve.html")
 
 # ========== INVENTARIO (sin Depends) ==========
 

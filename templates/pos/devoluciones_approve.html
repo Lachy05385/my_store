@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔐 Autorizar Devoluciones - MiPOS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/pos.css">
+    <style>
+        .container { max-width: 1200px; margin: 0 auto; padding: 30px 20px; }
+        .page-header { margin-bottom: 25px; }
+        .page-header h1 { color: var(--gray-900); font-size: 1.8em; }
+        .page-subtitle { color: var(--gray-600); margin-top: 8px; font-size: .95rem; }
+
+        .card { background: white; border-radius: var(--radius); padding: 25px; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); margin-bottom: 20px; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--shadow-sm);
+            border-left: 4px solid var(--primary);
+        }
+        .stat-card.pending { border-left-color: var(--warning); }
+        .stat-card.approved { border-left-color: var(--success); }
+        .stat-card.rejected { border-left-color: var(--danger); }
+        .stat-card .label {
+            font-size: .75rem; color: var(--gray-600); text-transform: uppercase;
+            font-weight: 700; letter-spacing: .5px; margin-bottom: 6px;
+        }
+        .stat-card .value {
+            font-size: 1.8rem; font-weight: 800; color: var(--gray-900);
+        }
+
+        .filtros-bar {
+            display: flex; gap: 15px; align-items: center; margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .filtros-bar label {
+            font-weight: 700; font-size: .9em; color: var(--gray-700);
+        }
+        .filtros-bar select {
+            padding: 10px 14px; border: 2px solid var(--gray-200);
+            border-radius: var(--radius-sm); font-size: .95em; outline: none;
+            background: white;
+        }
+        .filtros-bar select:focus { border-color: var(--primary); }
+
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 700;
+            cursor: pointer; font-size: .9em; display: inline-flex; align-items: center;
+            gap: 6px; transition: all .2s; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,.3); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #38a169; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #e53e3e; }
+        .btn-secondary { background: var(--gray-200); color: var(--gray-800); }
+        .btn-secondary:hover { background: var(--gray-400); }
+        .btn-sm { padding: 6px 12px; font-size: .8em; border-radius: 6px; }
+
+        .table-container { background: white; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: var(--gray-100); padding: 14px 16px; text-align: left; font-weight: 700;
+            color: var(--gray-700); font-size: .85em; text-transform: uppercase; letter-spacing: .5px; }
+        td { padding: 14px 16px; border-top: 1px solid var(--gray-100); color: var(--gray-700); vertical-align: middle; }
+        tr:hover td { background: var(--gray-100); }
+
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 10px; font-size: .75em; font-weight: 700; }
+        .badge-pending { background: #feebc8; color: #7b341e; }
+        .badge-approved { background: #c6f6d5; color: #22543d; }
+        .badge-rejected { background: #fed7d7; color: #742a2a; }
+
+        .reason-badge {
+            display: inline-block; padding: 3px 10px; border-radius: 8px;
+            font-size: .75em; font-weight: 700; background: var(--gray-100);
+            color: var(--gray-700);
+        }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--gray-400); }
+        .empty-state .icon { font-size: 4em; margin-bottom: 15px; opacity: .5; }
+        .empty-state h3 { font-size: 1.1rem; margin-bottom: 8px; color: var(--gray-600); }
+
+        .loading { text-align: center; padding: 40px; color: var(--gray-500); }
+        .spinner { border: 3px solid var(--gray-200); border-top: 3px solid var(--primary); border-radius: 50%;
+            width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 10px;
+            color: white; font-weight: 600; z-index: 9999; box-shadow: var(--shadow-lg); }
+        .toast-success { background: var(--success); }
+        .toast-error { background: var(--danger); }
+        .toast-warning { background: var(--warning); }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,.5);
+            display: none; align-items: center; justify-content: center;
+            z-index: 1000; padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: white; border-radius: var(--radius); max-width: 500px;
+            width: 100%; padding: 30px; box-shadow: var(--shadow-lg);
+        }
+        .modal h2 { margin-bottom: 20px; font-size: 1.3em; color: var(--gray-900); }
+        .modal .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
+        .modal label { font-weight: 700; font-size: .9em; color: var(--gray-900); }
+        .modal textarea, .modal input {
+            padding: 10px 12px; border: 2px solid var(--gray-200);
+            border-radius: 8px; font-size: .95em; outline: none; font-family: inherit;
+        }
+        .modal textarea:focus, .modal input:focus { border-color: var(--primary); }
+        .modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; }
+
+        .modal-info {
+            background: var(--gray-100); padding: 15px; border-radius: 8px; margin-bottom: 20px;
+        }
+        .modal-info p { margin: 4px 0; font-size: .9rem; color: var(--gray-700); }
+        .modal-info strong { color: var(--gray-900); }
+
+        @media (max-width: 768px) {
+            .container { padding: 20px; }
+            .filtros-bar { flex-direction: column; align-items: stretch; }
+            table { font-size: .85em; }
+            th, td { padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <div id="sidebar-container"></div>
+        <div class="main-content">
+            <div id="topbar-container" class="topbar"></div>
+            <div class="content">
+                <div class="container">
+                    <div class="page-header">
+                        <h1>🔐 Autorizar Devoluciones</h1>
+                        <p class="page-subtitle">Revisa y aprueba o rechaza las devoluciones de productos al almacén.</p>
+                    </div>
+
+                    <div id="loading" class="loading" style="display:none;">
+                        <div class="spinner"></div>
+                        <p>Cargando solicitudes...</p>
+                    </div>
+
+                    <div id="contenido" style="display:none;">
+
+                        <!-- Stats -->
+                        <div class="stats-grid">
+                            <div class="stat-card pending">
+                                <div class="label">Pendientes</div>
+                                <div class="value" id="statPending">0</div>
+                            </div>
+                            <div class="stat-card approved">
+                                <div class="label">Aprobadas</div>
+                                <div class="value" id="statApproved">0</div>
+                            </div>
+                            <div class="stat-card rejected">
+                                <div class="label">Rechazadas</div>
+                                <div class="value" id="statRejected">0</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="label">Total</div>
+                                <div class="value" id="statTotal">0</div>
+                            </div>
+                        </div>
+
+                        <!-- Filtros -->
+                        <div class="card">
+                            <div class="filtros-bar">
+                                <label>Estado:</label>
+                                <select id="filtroEstado" onchange="cargarSolicitudes()">
+                                    <option value="pending">Pendientes</option>
+                                    <option value="approved">Aprobadas</option>
+                                    <option value="rejected">Rechazadas</option>
+                                    <option value="">Todas</option>
+                                </select>
+                                <button class="btn btn-secondary btn-sm" onclick="cargarSolicitudes()">🔄 Actualizar</button>
+                            </div>
+
+                            <div id="tableContainer" class="table-container" style="display:none;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Folio</th>
+                                            <th>Fecha</th>
+                                            <th>POS</th>
+                                            <th>Cajero</th>
+                                            <th>Producto</th>
+                                            <th>Cantidad</th>
+                                            <th>Motivo</th>
+                                            <th>Estado</th>
+                                            <th>Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody"></tbody>
+                                </table>
+                            </div>
+
+                            <div id="emptyState" class="empty-state" style="display:none;">
+                                <div class="icon">🔐</div>
+                                <h3>No hay solicitudes</h3>
+                                <p style="font-size:.9rem; margin-top:8px;">No hay devoluciones con el filtro seleccionado.</p>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de rechazo -->
+    <div class="modal-overlay" id="modalRechazo">
+        <div class="modal">
+            <h2>❌ Rechazar devolución</h2>
+            <div id="modalRechazoInfo" class="modal-info"></div>
+            <div class="form-group">
+                <label>Motivo del rechazo <span style="color:var(--danger);">*</span></label>
+                <textarea id="rechazoReasonInput" rows="3" placeholder="Explica por qué se rechaza esta devolución..."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModalRechazo()">Cancelar</button>
+                <button class="btn btn-danger" onclick="confirmarRechazo()">❌ Rechazar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/sidebar.js"></script>
+    <script>
+        let currentUser = null;
+        let solicitudSeleccionada = null;
+
+        const REASON_LABELS = {
+            'expiration': '📅 Vencimiento',
+            'damage': '💥 Dañado',
+            'defective': '🔧 Defectuoso',
+            'other': '📝 Otro',
+        };
+
+        (async () => {
+            currentUser = await initLayout('🔐 Autorizar Devoluciones', 'Gestionar devoluciones al almacén');
+            if (!currentUser) return;
+
+            const rol = (currentUser.role || '').trim().toLowerCase();
+            if (rol !== 'admin' && rol !== 'warehouse_manager') {
+                showToast('Solo admin o encargado de almacén pueden autorizar devoluciones', 'error');
+                setTimeout(() => window.location.href = '/panel', 1500);
+                return;
+            }
+
+            await cargarSolicitudes();
+            document.getElementById('contenido').style.display = 'block';
+        })();
+
+        // ========== CARGAR SOLICITUDES ==========
+        async function cargarSolicitudes() {
+            const loading = document.getElementById('loading');
+            const tableContainer = document.getElementById('tableContainer');
+            const empty = document.getElementById('emptyState');
+            const tbody = document.getElementById('tbody');
+
+            loading.style.display = 'block';
+            tableContainer.style.display = 'none';
+            empty.style.display = 'none';
+
+            try {
+                const filtro = document.getElementById('filtroEstado').value;
+                let url = '/returns/';
+                if (filtro) url += `?status=${filtro}`;
+
+                const solicitudes = await apiFetch(url);
+
+                // Stats: obtener todas para calcular
+                const todas = await apiFetch('/returns/');
+                document.getElementById('statPending').textContent = todas.filter(s => s.status === 'pending').length;
+                document.getElementById('statApproved').textContent = todas.filter(s => s.status === 'approved').length;
+                document.getElementById('statRejected').textContent = todas.filter(s => s.status === 'rejected').length;
+                document.getElementById('statTotal').textContent = todas.length;
+
+                loading.style.display = 'none';
+
+                if (!solicitudes || !solicitudes.length) {
+                    empty.style.display = 'block';
+                    return;
+                }
+
+                tbody.innerHTML = solicitudes.map(s => {
+                    const badgeClass = s.status === 'pending' ? 'badge-pending' :
+                                      s.status === 'approved' ? 'badge-approved' : 'badge-rejected';
+                    const statusLabel = s.status === 'pending' ? 'PENDIENTE' :
+                                       s.status === 'approved' ? 'APROBADA' : 'RECHAZADA';
+                    const reasonLabel = REASON_LABELS[s.reason] || s.reason;
+
+                    let acciones = '—';
+                    if (s.status === 'pending') {
+                        acciones = `
+                            <div style="display: flex; gap: 6px;">
+                                <button class="btn btn-success btn-sm" onclick="aprobarSolicitud(${s.id})">✓ Aprobar</button>
+                                <button class="btn btn-danger btn-sm" onclick="abrirModalRechazo(${s.id})">✗ Rechazar</button>
+                            </div>
+                        `;
+                    }
+
+                    return `
+                        <tr>
+                            <td><strong>${escapeHtml(s.return_number)}</strong></td>
+                            <td>${new Date(s.requested_at).toLocaleString('es-ES')}</td>
+                            <td>${escapeHtml(s.pos_name || '—')}</td>
+                            <td>${escapeHtml(s.cashier_name || '—')}</td>
+                            <td>${escapeHtml(s.product_name || '—')}</td>
+                            <td><strong>${formatQuantity(s.quantity)}</strong></td>
+                            <td><span class="reason-badge">${reasonLabel}</span></td>
+                            <td><span class="badge ${badgeClass}">${statusLabel}</span></td>
+                            <td>${acciones}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                tableContainer.style.display = 'block';
+            } catch (e) {
+                loading.style.display = 'none';
+                showToast('Error al cargar solicitudes: ' + e.message, 'error');
+                empty.style.display = 'block';
+            }
+        }
+
+        // ========== APROBAR SOLICITUD ==========
+        async function aprobarSolicitud(returnId) {
+            if (!confirm('¿Aprobar esta devolución? El stock se moverá del POS al almacén.')) return;
+
+            try {
+                await apiFetch(`/returns/${returnId}/authorize`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: 'approved' }),
+                });
+                showToast('✅ Devolución aprobada. Stock movido al almacén.', 'success');
+                await cargarSolicitudes();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        // ========== ABRIR MODAL DE RECHAZO ==========
+        function abrirModalRechazo(returnId) {
+            // Buscar la solicitud en el DOM o recargarla
+            // Como no tenemos los datos en memoria, los obtenemos por fetch
+            apiFetch('/returns/').then(solicitudes => {
+                const s = solicitudes.find(x => x.id === returnId);
+                if (!s) {
+                    showToast('Solicitud no encontrada', 'error');
+                    return;
+                }
+                solicitudSeleccionada = s;
+                document.getElementById('modalRechazoInfo').innerHTML = `
+                    <p><strong>Folio:</strong> ${escapeHtml(s.return_number)}</p>
+                    <p><strong>Producto:</strong> ${escapeHtml(s.product_name || '—')}</p>
+                    <p><strong>Cantidad:</strong> ${formatQuantity(s.quantity)}</p>
+                    <p><strong>Cajero:</strong> ${escapeHtml(s.cashier_name || '—')}</p>
+                `;
+                document.getElementById('rechazoReasonInput').value = '';
+                document.getElementById('modalRechazo').classList.add('active');
+            }).catch(e => {
+                showToast('Error al obtener la solicitud: ' + e.message, 'error');
+            });
+        }
+
+        function cerrarModalRechazo() {
+            document.getElementById('modalRechazo').classList.remove('active');
+            solicitudSeleccionada = null;
+        }
+
+        async function confirmarRechazo() {
+            if (!solicitudSeleccionada) return;
+            const reason = document.getElementById('rechazoReasonInput').value.trim();
+
+            if (!reason) {
+                showToast('Ingresa un motivo de rechazo', 'warning');
+                return;
+            }
+
+            try {
+                await apiFetch(`/returns/${solicitudSeleccionada.id}/authorize`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        status: 'rejected',
+                        rejection_reason: reason,
+                    }),
+                });
+                showToast('Devolución rechazada', 'success');
+                cerrarModalRechazo();
+                await cargarSolicitudes();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        // Cerrar modal al hacer clic fuera
+        document.getElementById('modalRechazo').addEventListener('click', (e) => {
+            if (e.target.id === 'modalRechazo') cerrarModalRechazo();
+        });
+
+        // ========== UTILIDADES ==========
+        function formatQuantity(q) {
+            return parseFloat(q).toString();
+        }
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({
+                '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+            }[c]));
+        }
+    </script>
+</body>
+</html>
