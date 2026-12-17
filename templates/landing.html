@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiPOS - Sistema de Inventarios Multi-POS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #667eea;
+            --primary-dark: #5a67d8;
+            --secondary: #764ba2;
+            --success: #48bb78;
+            --warning: #ed8936;
+            --danger: #f56565;
+            --info: #4299e1;
+            --dark: #1a202c;
+            --gray-900: #2d3748;
+            --gray-700: #4a5568;
+            --gray-600: #718096;
+            --gray-400: #a0aec0;
+            --gray-200: #e2e8f0;
+            --gray-100: #f7fafc;
+            --white: #ffffff;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: var(--gray-900);
+            background: var(--white);
+            line-height: 1.6;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ========== NAVBAR ========== */
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .navbar.scrolled {
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .nav-container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .nav-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.4rem;
+            font-weight: 900;
+            color: var(--gray-900);
+            text-decoration: none;
+            letter-spacing: -0.5px;
+        }
+
+        .nav-logo-icon {
+            font-size: 1.8rem;
+            filter: drop-shadow(0 2px 4px rgba(102, 126, 234, 0.4));
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 32px;
+            align-items: center;
+        }
+
+        .nav-links a {
+            color: var(--gray-700);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: color 0.2s ease;
+        }
+
+        .nav-links a:hover {
+            color: var(--primary);
+        }
+
+        .nav-cta {
+            padding: 10px 22px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white !important;
+            border-radius: 10px;
+            font-weight: 700;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 14px rgba(102, 126, 234, 0.35);
+        }
+
+        .nav-cta:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+            color: white !important;
+        }
+
+        /* ========== HERO ========== */
+        .hero {
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            padding: 120px 32px 80px;
+            overflow: hidden;
+            background: linear-gradient(135deg, #f5f7ff 0%, #eef2ff 50%, #faf5ff 100%);
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -200px;
+            right: -200px;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(102, 126, 234, 0.2) 0%, transparent 70%);
+            animation: float 8s ease-in-out infinite;
+        }
+
+        .hero::after {
+            content: '';
+            position: absolute;
+            bottom: -150px;
+            left: -150px;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(118, 75, 162, 0.15) 0%, transparent 70%);
+            animation: float 10s ease-in-out infinite reverse;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-30px) scale(1.05); }
+        }
+
+        .hero-container {
+            max-width: 1280px;
+            margin: 0 auto;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1.1fr 1fr;
+            gap: 80px;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            border-radius: 50px;
+            color: var(--primary-dark);
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 24px;
+        }
+
+        .hero-badge-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.2); }
+        }
+
+        .hero h1 {
+            font-size: clamp(2.5rem, 5vw, 4rem);
+            font-weight: 900;
+            line-height: 1.1;
+            letter-spacing: -1.5px;
+            color: var(--gray-900);
+            margin-bottom: 24px;
+        }
+
+        .hero h1 .gradient-text {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero p {
+            font-size: 1.15rem;
+            color: var(--gray-600);
+            margin-bottom: 40px;
+            max-width: 540px;
+            line-height: 1.7;
+        }
+
+        .hero-buttons {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 32px rgba(102, 126, 234, 0.55);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--gray-900);
+            border: 2px solid var(--gray-200);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-3px);
+        }
+
+        /* Hero visual */
+        .hero-visual {
+            position: relative;
+            height: 500px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .floating-card {
+            position: absolute;
+            background: white;
+            border-radius: 16px;
+            padding: 20px 24px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            animation: floatCard 6s ease-in-out infinite;
+            border: 1px solid var(--gray-200);
+        }
+
+        .floating-card:nth-child(1) {
+            top: 10%;
+            left: 5%;
+            animation-delay: 0s;
+        }
+
+        .floating-card:nth-child(2) {
+            top: 35%;
+            right: 0%;
+            animation-delay: 1.5s;
+        }
+
+        .floating-card:nth-child(3) {
+            bottom: 25%;
+            left: 10%;
+            animation-delay: 3s;
+        }
+
+        .floating-card:nth-child(4) {
+            bottom: 5%;
+            right: 15%;
+            animation-delay: 4.5s;
+        }
+
+        @keyframes floatCard {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .floating-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.15), rgba(118, 75, 162, 0.15));
+        }
+
+        .floating-content h4 {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--gray-900);
+        }
+
+        .floating-content p {
+            font-size: 0.75rem;
+            color: var(--gray-600);
+            margin: 0;
+        }
+
+        /* ========== SECTIONS ========== */
+        .section {
+            padding: 100px 32px;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 64px;
+        }
+
+        .section-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            background: rgba(102, 126, 234, 0.1);
+            color: var(--primary-dark);
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .section-header h2 {
+            font-size: clamp(2rem, 4vw, 2.75rem);
+            font-weight: 900;
+            letter-spacing: -1px;
+            color: var(--gray-900);
+            margin-bottom: 16px;
+        }
+
+        .section-header p {
+            font-size: 1.1rem;
+            color: var(--gray-600);
+            max-width: 640px;
+            margin: 0 auto;
+        }
+
+        /* ========== FEATURES GRID ========== */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+        }
+
+        .feature-card {
+            background: white;
+            border-radius: 20px;
+            padding: 32px;
+            border: 1px solid var(--gray-200);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        .feature-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.4s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 50px rgba(102, 126, 234, 0.15);
+            border-color: rgba(102, 126, 234, 0.3);
+        }
+
+        .feature-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .feature-icon {
+            width: 64px;
+            height: 64px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.12), rgba(118, 75, 162, 0.12));
+            transition: transform 0.3s ease;
+        }
+
+        .feature-card:hover .feature-icon {
+            transform: scale(1.1) rotate(-5deg);
+        }
+
+        .feature-card h3 {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--gray-900);
+            margin-bottom: 12px;
+            letter-spacing: -0.3px;
+        }
+
+        .feature-card p {
+            color: var(--gray-600);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .feature-tag {
+            display: inline-block;
+            margin-top: 16px;
+            padding: 4px 12px;
+            background: var(--gray-100);
+            color: var(--gray-700);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        /* ========== ROLES SECTION ========== */
+        .roles-section {
+            background: linear-gradient(135deg, #f5f7ff 0%, #eef2ff 100%);
+            padding: 100px 32px;
+        }
+
+        .roles-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .role-card {
+            background: white;
+            border-radius: 20px;
+            padding: 36px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        .role-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .role-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 50px rgba(102, 126, 234, 0.15);
+        }
+
+        .role-icon {
+            width: 72px;
+            height: 72px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            margin-bottom: 24px;
+            color: white;
+        }
+
+        .role-card.admin .role-icon {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+        }
+
+        .role-card.warehouse .role-icon {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+        }
+
+        .role-card.cashier .role-icon {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        .role-card h3 {
+            font-size: 1.35rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+            color: var(--gray-900);
+        }
+
+        .role-card .role-subtitle {
+            color: var(--gray-600);
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .role-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .role-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 0.9rem;
+            color: var(--gray-700);
+            line-height: 1.5;
+        }
+
+        .role-list li::before {
+            content: '✓';
+            color: var(--success);
+            font-weight: 900;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        /* ========== WORKFLOW ========== */
+        .workflow-section {
+            padding: 100px 32px;
+        }
+
+        .workflow-steps {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+
+        .workflow-step {
+            display: grid;
+            grid-template-columns: 80px 1fr;
+            gap: 32px;
+            padding: 32px 0;
+            position: relative;
+            opacity: 0;
+            transform: translateX(-30px);
+            transition: all 0.5s ease;
+        }
+
+        .workflow-step.visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .workflow-step:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            left: 39px;
+            top: 100px;
+            bottom: -32px;
+            width: 2px;
+            background: linear-gradient(to bottom, var(--primary), rgba(102, 126, 234, 0.1));
+        }
+
+        .step-number {
+            width: 80px;
+            height: 80px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: 900;
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+            flex-shrink: 0;
+        }
+
+        .step-content {
+            background: white;
+            border-radius: 16px;
+            padding: 28px;
+            border: 1px solid var(--gray-200);
+            transition: all 0.3s ease;
+        }
+
+        .workflow-step:hover .step-content {
+            border-color: rgba(102, 126, 234, 0.3);
+            box-shadow: 0 12px 32px rgba(102, 126, 234, 0.1);
+        }
+
+        .step-content h3 {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--gray-900);
+            margin-bottom: 8px;
+        }
+
+        .step-content p {
+            color: var(--gray-600);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        /* ========== BENEFITS ========== */
+        .benefits-section {
+            background: linear-gradient(135deg, var(--gray-900) 0%, #1a202c 100%);
+            color: white;
+            padding: 100px 32px;
+        }
+
+        .benefits-section .section-badge {
+            background: rgba(102, 126, 234, 0.2);
+            color: #a5b4fc;
+        }
+
+        .benefits-section .section-header h2 {
+            color: white;
+        }
+
+        .benefits-section .section-header p {
+            color: #94a3b8;
+        }
+
+        .benefits-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .benefit-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 32px;
+            transition: all 0.3s ease;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        .benefit-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .benefit-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(102, 126, 234, 0.5);
+            transform: translateY(-8px);
+        }
+
+        .benefit-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            margin-bottom: 20px;
+        }
+
+        .benefit-card h3 {
+            font-size: 1.1rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        .benefit-card p {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        /* ========== CTA ========== */
+        .cta-section {
+            padding: 100px 32px;
+            text-align: center;
+        }
+
+        .cta-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 28px;
+            padding: 72px 48px;
+            color: white;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 30px 80px rgba(102, 126, 234, 0.4);
+        }
+
+        .cta-container::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+
+        .cta-container h2 {
+            font-size: clamp(1.8rem, 4vw, 2.5rem);
+            font-weight: 900;
+            letter-spacing: -1px;
+            margin-bottom: 16px;
+            position: relative;
+        }
+
+        .cta-container p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            margin-bottom: 32px;
+            position: relative;
+        }
+
+        .cta-buttons {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+            position: relative;
+        }
+
+        .btn-white {
+            background: white;
+            color: var(--primary-dark);
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-weight: 800;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-white:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-outline-white {
+            background: transparent;
+            color: white;
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-weight: 800;
+            text-decoration: none;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-outline-white:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: white;
+            transform: translateY(-3px);
+        }
+
+        /* ========== FOOTER ========== */
+        .footer {
+            padding: 60px 32px 40px;
+            background: var(--gray-900);
+            color: #94a3b8;
+        }
+
+        .footer-container {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 48px;
+        }
+
+        .footer-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.4rem;
+            font-weight: 900;
+            color: white;
+            margin-bottom: 16px;
+        }
+
+        .footer-col h4 {
+            color: white;
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .footer-col ul {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .footer-col a {
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.2s ease;
+        }
+
+        .footer-col a:hover {
+            color: var(--primary);
+        }
+
+        .footer-bottom {
+            max-width: 1280px;
+            margin: 48px auto 0;
+            padding-top: 32px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+            font-size: 0.85rem;
+            color: #64748b;
+        }
+
+        /* ========== RESPONSIVE ========== */
+        @media (max-width: 968px) {
+            .hero-container {
+                grid-template-columns: 1fr;
+                gap: 40px;
+            }
+
+            .hero-visual {
+                height: 400px;
+            }
+
+            .nav-links {
+                display: none;
+            }
+
+            .footer-container {
+                grid-template-columns: 1fr;
+                gap: 32px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .nav-container {
+                padding: 12px 20px;
+            }
+
+            .hero {
+                padding: 100px 20px 60px;
+            }
+
+            .section {
+                padding: 60px 20px;
+            }
+
+            .cta-container {
+                padding: 48px 24px;
+            }
+
+            .workflow-step {
+                grid-template-columns: 60px 1fr;
+                gap: 20px;
+            }
+
+            .step-number {
+                width: 60px;
+                height: 60px;
+                font-size: 1.5rem;
+            }
+
+            .workflow-step:not(:last-child)::after {
+                left: 29px;
+            }
+
+            .roles-section,
+            .benefits-section {
+                padding: 60px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ========== NAVBAR ========== -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-container">
+            <a href="#" class="nav-logo">
+                <span class="nav-logo-icon">🛒</span>
+                <span>MiPOS</span>
+            </a>
+            <div class="nav-links">
+                <a href="#funcionalidades">Funcionalidades</a>
+                <a href="#roles">Roles</a>
+                <a href="#flujo">Cómo funciona</a>
+                <a href="#beneficios">Beneficios</a>
+                <a href="/login" class="nav-cta">Iniciar Sesión</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ========== HERO ========== -->
+    <section class="hero">
+        <div class="hero-container">
+            <div class="hero-content">
+                <div class="hero-badge">
+                    <span class="hero-badge-dot"></span>
+                    Sistema completo para tu negocio
+                </div>
+                <h1>
+                    Controla tu <span class="gradient-text">inventario</span> y tus <span class="gradient-text">puntos de venta</span> desde un solo lugar
+                </h1>
+                <p>
+                    MiPOS conecta tu almacén central con todas tus tiendas. Sabé qué productos tenés, dónde están, cuánto vendiste y cuánto ganaste — en tiempo real y sin complicaciones.
+                </p>
+                <div class="hero-buttons">
+                    <a href="#funcionalidades" class="btn btn-primary">
+                        Explorar funcionalidades →
+                    </a>
+                    <a href="/login" class="btn btn-secondary">
+                        🚀 Acceder al sistema
+                    </a>
+                </div>
+            </div>
+
+            <div class="hero-visual">
+                <div class="floating-card">
+                    <div class="floating-icon">📦</div>
+                    <div class="floating-content">
+                        <h4>Stock actualizado</h4>
+                        <p>Arroz Pateko: 49 unidades</p>
+                    </div>
+                </div>
+                <div class="floating-card">
+                    <div class="floating-icon">💰</div>
+                    <div class="floating-content">
+                        <h4>Venta exitosa</h4>
+                        <p>+$1,250 en caja</p>
+                    </div>
+                </div>
+                <div class="floating-card">
+                    <div class="floating-icon">📊</div>
+                    <div class="floating-content">
+                        <h4>Utilidad del día</h4>
+                        <p>+$3,480 ganancia</p>
+                    </div>
+                </div>
+                <div class="floating-card">
+                    <div class="floating-icon">🔄</div>
+                    <div class="floating-content">
+                        <h4>Transferencia</h4>
+                        <p>TRF-000045 recibida</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========== FUNCIONALIDADES ========== -->
+    <section class="section" id="funcionalidades">
+        <div class="section-header">
+            <div class="section-badge">Funcionalidades</div>
+            <h2>Todo lo que tu negocio necesita</h2>
+            <p>Diseñado para negocios con múltiples puntos de venta que quieren tener control total de su operación.</p>
+        </div>
+
+        <div class="features-grid">
+            <!-- Card 1 -->
+            <div class="feature-card">
+                <div class="feature-icon">🏪</div>
+                <h3>Múltiples puntos de venta</h3>
+                <p>Administrá todas tus sucursales desde una sola plataforma. Cada tienda con su propio catálogo, stock y caja.</p>
+                <span class="feature-tag">Multi-sucursal</span>
+            </div>
+
+            <!-- Card 2 -->
+            <div class="feature-card">
+                <div class="feature-icon">📦</div>
+                <h3>Catálogo de productos</h3>
+                <p>Gestioná cientos de productos con SKU, precios, costos, imágenes, categorías y control de stock mínimo.</p>
+                <span class="feature-tag">Productos</span>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="feature-card">
+                <div class="feature-icon">💰</div>
+                <h3>Punto de venta (caja)</h3>
+                <p>Interfaz rápida e intuitiva para cobrar. Pago en efectivo, transferencia o mixto. Cálculo automático de vuelto.</p>
+                <span class="feature-tag">Caja</span>
+            </div>
+
+            <!-- Card 4 -->
+            <div class="feature-card">
+                <div class="feature-icon">🔄</div>
+                <h3>Transferencias entre tiendas</h3>
+                <p>Enviá productos del almacén a las tiendas. Cada transferencia queda pendiente hasta que el cajero confirma la recepción.</p>
+                <span class="feature-tag">Logística</span>
+            </div>
+
+            <!-- Card 5 -->
+            <div class="feature-card">
+                <div class="feature-icon">📥</div>
+                <h3>Entradas de compra</h3>
+                <p>Registrá las compras a proveedores con múltiples productos, control de pagos y actualización automática del stock.</p>
+                <span class="feature-tag">Compras</span>
+            </div>
+
+            <!-- Card 6 -->
+            <div class="feature-card">
+                <div class="feature-icon">🏢</div>
+                <h3>Proveedores</h3>
+                <p>Administrá tu cartera de proveedores con datos de contacto, historial de compras y control de deuda pendiente.</p>
+                <span class="feature-tag">Proveedores</span>
+            </div>
+
+            <!-- Card 7 -->
+            <div class="feature-card">
+                <div class="feature-icon">💸</div>
+                <h3>Retiros de efectivo</h3>
+                <p>El cajero solicita retiros de caja. El administrador los aprueba o rechaza. Todo queda registrado.</p>
+                <span class="feature-tag">Tesorería</span>
+            </div>
+
+            <!-- Card 8 -->
+            <div class="feature-card">
+                <div class="feature-icon">🔒</div>
+                <h3>Cierre de turno</h3>
+                <p>Verificación de efectivo con desglose de billetes y monedas. El sistema valida que cuadre antes de cerrar.</p>
+                <span class="feature-tag">Control</span>
+            </div>
+
+            <!-- Card 9 -->
+            <div class="feature-card">
+                <div class="feature-icon">📋</div>
+                <h3>Conteo físico (modo offline)</h3>
+                <p>Si no hay internet o electricidad, se puede cerrar el día contando el inventario y calculando las ventas.</p>
+                <span class="feature-tag">Resiliencia</span>
+            </div>
+
+            <!-- Card 10 -->
+            <div class="feature-card">
+                <div class="feature-icon">↩️</div>
+                <h3>Devoluciones al almacén</h3>
+                <p>Devoluciones por vencimiento, daño o defecto. El administrador aprueba y el stock vuelve al almacén.</p>
+                <span class="feature-tag">Calidad</span>
+            </div>
+
+            <!-- Card 11 -->
+            <div class="feature-card">
+                <div class="feature-icon">📊</div>
+                <h3>Dashboard y reportes</h3>
+                <p>Ventas por día, mes y año. Productos más vendidos. Ventas por cajero. Utilidad real del negocio.</p>
+                <span class="feature-tag">Análisis</span>
+            </div>
+
+            <!-- Card 12 -->
+            <div class="feature-card">
+                <div class="feature-icon">📈</div>
+                <h3>Control de stock consolidado</h3>
+                <p>Visualizá todo el stock del negocio: almacén central y cada tienda en una sola tabla.</p>
+                <span class="feature-tag">Visibilidad</span>
+            </div>
+
+            <!-- Card 13 -->
+            <div class="feature-card">
+                <div class="feature-icon">🖨️</div>
+                <h3>Conduces imprimibles</h3>
+                <p>Documento de traslado de mercancía con folio, productos y firmas para auditoría.</p>
+                <span class="feature-tag">Documentos</span>
+            </div>
+
+            <!-- Card 14 -->
+            <div class="feature-card">
+                <div class="feature-icon">👥</div>
+                <h3>Usuarios con roles</h3>
+                <p>Tres niveles de acceso: Administrador, Encargado de almacén y Cajero. Cada uno ve solo lo suyo.</p>
+                <span class="feature-tag">Seguridad</span>
+            </div>
+
+            <!-- Card 15 -->
+            <div class="feature-card">
+                <div class="feature-icon">📤</div>
+                <h3>Importar y exportar</h3>
+                <p>Cargá productos desde archivos CSV para empezar rápido. Exportá para respaldo o migración.</p>
+                <span class="feature-tag">Datos</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========== ROLES ========== -->
+    <section class="roles-section" id="roles">
+        <div class="section-header">
+            <div class="section-badge">Roles y permisos</div>
+            <h2>Cada persona ve solo lo que le corresponde</h2>
+            <p>El sistema tiene tres tipos de usuario, cada uno con responsabilidades claras y bien delimitadas.</p>
+        </div>
+
+        <div class="roles-grid">
+            <div class="role-card admin">
+                <div class="role-icon">👑</div>
+                <h3>Administrador</h3>
+                <div class="role-subtitle">El dueño o gerente general</div>
+                <ul class="role-list">
+                    <li>Ve todo el negocio en un solo lugar</li>
+                    <li>Crea tiendas, usuarios y asigna roles</li>
+                    <li>Ve las ganancias y reportes financieros</li>
+                    <li>Aprueba retiros de efectivo</li>
+                    <li>Aprueba devoluciones al almacén</li>
+                    <li>Accede al dashboard con utilidad y reportes</li>
+                </ul>
+            </div>
+
+            <div class="role-card warehouse">
+                <div class="role-icon">📦</div>
+                <h3>Encargado de almacén</h3>
+                <div class="role-subtitle">El responsable de la bodega</div>
+                <ul class="role-list">
+                    <li>Gestiona el stock del almacén central</li>
+                    <li>Registra compras a proveedores</li>
+                    <li>Crea transferencias hacia las tiendas</li>
+                    <li>Aprueba retiros y devoluciones</li>
+                    <li>Consulta stock consolidado</li>
+                    <li>Genera conduces de traslado</li>
+                </ul>
+            </div>
+
+            <div class="role-card cashier">
+                <div class="role-icon">💰</div>
+                <h3>Cajero</h3>
+                <div class="role-subtitle">El que atiende una tienda</div>
+                <ul class="role-list">
+                    <li>Cobra ventas en su punto de venta</li>
+                    <li>Recibe y confirma transferencias</li>
+                    <li>Solicita retiros de efectivo</li>
+                    <li>Cierra el turno al final del día</li>
+                    <li>Hace conteo físico si no hay conexión</li>
+                    <li>Solicita devoluciones al almacén</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========== FLUJO ========== -->
+    <section class="workflow-section" id="flujo">
+        <div class="section-header">
+            <div class="section-badge">Cómo funciona</div>
+            <h2>El ciclo de vida de un producto</h2>
+            <p>Desde que se compra al proveedor hasta que se vende al cliente, todo queda registrado.</p>
+        </div>
+
+        <div class="workflow-steps">
+            <div class="workflow-step">
+                <div class="step-number">1</div>
+                <div class="step-content">
+                    <h3>📥 Compra al proveedor</h3>
+                    <p>El almacén registra la compra de productos al proveedor. El stock del almacén aumenta automáticamente.</p>
+                </div>
+            </div>
+
+            <div class="workflow-step">
+                <div class="step-number">2</div>
+                <div class="step-content">
+                    <h3>🏭 Producto en el almacén</h3>
+                    <p>El producto queda guardado en el almacén central. Podés consultar su stock en cualquier momento.</p>
+                </div>
+            </div>
+
+            <div class="workflow-step">
+                <div class="step-number">3</div>
+                <div class="step-content">
+                    <h3>🔄 Transferencia a una tienda</h3>
+                    <p>El encargado envía producto a una tienda. La transferencia queda <strong>pendiente</strong> hasta que el cajero confirme que llegó.</p>
+                </div>
+            </div>
+
+            <div class="workflow-step">
+                <div class="step-number">4</div>
+                <div class="step-content">
+                    <h3>✅ Recepción en la tienda</h3>
+                    <p>El cajero recibe la mercancía, confirma la recepción y el stock pasa del almacén al stock de la tienda.</p>
+                </div>
+            </div>
+
+            <div class="workflow-step">
+                <div class="step-number">5</div>
+                <div class="step-content">
+                    <h3>💰 Venta al cliente</h3>
+                    <p>El cajero cobra la venta. El stock de la tienda se reduce y el dinero se suma a la caja del día.</p>
+                </div>
+            </div>
+
+            <div class="workflow-step">
+                <div class="step-number">6</div>
+                <div class="step-content">
+                    <h3>💸 Retiro de efectivo</h3>
+                    <p>Cuando la caja tiene mucho dinero, el cajero solicita un retiro. El admin lo aprueba y el dinero sale de la caja.</p>
+                </div>
+            </div>
+
+            <div class="workflow-step">
+                <div class="step-number">7</div>
+                <div class="step-content">
+                    <h3>🔒 Cierre de turno</h3>
+                    <p>Al final del día, el cajero cuenta los billetes y monedas, verifica que cuadre y cierra el turno.</p>
+                </div>
+            </div>
+
+            <div class="workflow-step">
+                <div class="step-number">8</div>
+                <div class="step-content">
+                    <h3>📊 Reportes para el administrador</h3>
+                    <p>El admin ve el dashboard: ventas, utilidad, productos más vendidos y desempeño por cajero.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========== BENEFICIOS ========== -->
+    <section class="benefits-section" id="beneficios">
+        <div class="section-header">
+            <div class="section-badge">Beneficios</div>
+            <h2>¿Qué gana tu negocio con MiPOS?</h2>
+            <p>Control, visibilidad y tranquilidad para hacer crecer tu operación.</p>
+        </div>
+
+        <div class="benefits-grid">
+            <div class="benefit-card">
+                <div class="benefit-icon">🎯</div>
+                <h3>Control total del inventario</h3>
+                <p>Sabé siempre cuánto hay de cada producto, dónde está y cuándo se está acabando.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">🔍</div>
+                <h3>Trazabilidad completa</h3>
+                <p>Cada movimiento queda registrado: quién lo hizo, cuándo y por qué. Ideal para auditorías.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">⚖️</div>
+                <h3>Cajas sin descuadre</h3>
+                <p>El cierre de turno valida el efectivo contra las ventas. Los faltantes y sobrantes quedan documentados.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">📊</div>
+                <h3>Decisiones con datos</h3>
+                <p>Sabé qué productos vender más, cuáles dejan más ganancia y cómo evoluciona tu negocio.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">🛡️</div>
+                <h3>Prevención de pérdidas</h3>
+                <p>Alertas de stock bajo, control de vencimientos y devoluciones documentadas.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">📡</div>
+                <h3>Continuidad operativa</h3>
+                <p>El negocio sigue vendiendo aunque se caiga internet. El conteo físico cubre esos escenarios.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">📈</div>
+                <h3>Escalable</h3>
+                <p>Agregá más tiendas sin complicar el sistema. Cada una con su propio catálogo y caja.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">🔐</div>
+                <h3>Separación de responsabilidades</h3>
+                <p>Cada rol ve solo lo que necesita. El cajero no ve ganancias. El admin no cobra ventas.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========== CTA ========== -->
+    <section class="cta-section">
+        <div class="cta-container">
+            <h2>¿Listo para ordenar tu negocio?</h2>
+            <p>Empezá a usar MiPOS hoy y llevá el control total de tu inventario y tus puntos de venta.</p>
+            <div class="cta-buttons">
+                <a href="/login" class="btn-white">
+                    🚀 Acceder al sistema
+                </a>
+                <a href="#funcionalidades" class="btn-outline-white">
+                    Ver funcionalidades
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========== FOOTER ========== -->
+    <footer class="footer">
+        <div class="footer-container">
+            <div>
+                <div class="footer-brand">
+                    <span>🛒</span>
+                    <span>MiPOS</span>
+                </div>
+                <p style="color: #94a3b8; font-size: 0.9rem; max-width: 320px;">
+                    Sistema de gestión de inventarios y puntos de venta para negocios con múltiples sucursales.
+                </p>
+            </div>
+
+            <div class="footer-col">
+                <h4>Producto</h4>
+                <ul>
+                    <li><a href="#funcionalidades">Funcionalidades</a></li>
+                    <li><a href="#roles">Roles</a></li>
+                    <li><a href="#flujo">Cómo funciona</a></li>
+                    <li><a href="#beneficios">Beneficios</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-col">
+                <h4>Acceso</h4>
+                <ul>
+                    <li><a href="/login">Iniciar Sesión</a></li>
+                    <li><a href="/docs">API Documentation</a></li>
+                    <li><a href="/health">Estado del sistema</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="footer-bottom">
+            © 2026 MiPOS · Sistema de Inventarios Multi-POS · Todos los derechos reservados.
+        </div>
+    </footer>
+
+    <script>
+        // ========== NAVBAR SCROLL EFFECT ==========
+        const navbar = document.getElementById('navbar');
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 20) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
+        });
+
+        // ========== INTERSECTION OBSERVER (animaciones al scroll) ==========
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry, index) => {
+                if (entry.isIntersecting) {
+                    // Delay escalonado para efecto cascada
+                    setTimeout(() => {
+                        entry.target.classList.add('visible');
+                    }, index * 100);
+                }
+            });
+        }, observerOptions);
+
+        // Observar feature cards, role cards, workflow steps y benefit cards
+        document.querySelectorAll('.feature-card, .role-card, .workflow-step, .benefit-card').forEach(el => {
+            observer.observe(el);
+        });
+
+        // ========== SMOOTH SCROLL (mejorado para navegadores viejos) ==========
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                const href = this.getAttribute('href');
+                if (href === '#') return;
+                e.preventDefault();
+                const target = document.querySelector(href);
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    </script>
+
+</body>
+</html>

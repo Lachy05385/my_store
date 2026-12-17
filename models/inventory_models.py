@@ -302,3 +302,46 @@ class ProductReturn(Base):
     cashier = relationship("User", foreign_keys=[cashier_id])
     authorized_by = relationship("User", foreign_keys=[authorized_by_id])
     product = relationship("Product")
+    
+    
+    
+# ====  MODELS FOR ADJUST =====
+
+# models/inventory_models.py - add at end
+
+class AdjustmentType(str, Enum):
+    SHORTAGE = "shortage"  # disminuye stock
+    SURPLUS = "surplus"    # aumenta stock
+
+class AdjustmentReason(str, Enum):
+    DAMAGE = "damage"
+    EXPIRATION = "expiration"
+    LOSS = "loss"
+    COUNTING_ERROR = "counting_error"
+    OTHER = "other"
+
+class AdjustmentStatus(str, Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+class InventoryAdjustment(Base):
+    __tablename__ = "inventory_adjustments"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    adjustment_number = Column(String(20), unique=True, nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
+    adjustment_type = Column(String(20), nullable=False)  # shortage/surplus
+    quantity = Column(Numeric(10, 3), nullable=False)
+    reason = Column(String(20), nullable=False)
+    notes = Column(Text, nullable=True)
+    status = Column(String(20), default=AdjustmentStatus.PENDING.value, nullable=False)
+    requested_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    requested_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    authorized_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    authorized_at = Column(DateTime, nullable=True)
+    rejection_reason = Column(Text, nullable=True)
+    
+    product = relationship("Product")
+    requested_by = relationship("User", foreign_keys=[requested_by_id])
+    authorized_by = relationship("User", foreign_keys=[authorized_by_id])

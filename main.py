@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime
 import uvicorn
 import os
-#from routers import returns
+
 # Importar componentes de la base de datos
 from database.database import engine, Base, get_db
 
@@ -17,7 +17,7 @@ from models.cash_models import Base as CashBase
 
 
 # Importar routers
-from routers import auth, users, categories, warehouse, pos, cash, suppliers, pages
+from routers import auth, users, categories, warehouse, pos, cash, suppliers, pages, returns,adjustments
 
 # Crear todas las tablas en la base de datos
 Base.metadata.create_all(bind=engine)
@@ -65,7 +65,8 @@ app.include_router(warehouse.router)
 app.include_router(pos.router)
 app.include_router(cash.router)
 app.include_router(suppliers.router)
-#app.include_router(returns.router)
+app.include_router(returns.router)
+app.include_router(adjustments.router)
 
 
 
@@ -154,6 +155,9 @@ async def internal_server_error_handler(request, exc):
             "message": "Ocurrió un error inesperado"
         }
     )
+
+
+
 
 # ========== CONFIGURACIÓN PARA DESARROLLO ==========
 '''if __name__ == "__main__":

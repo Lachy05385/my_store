@@ -5,6 +5,7 @@ from enum import Enum
 from database.database import Base
 
 class UserRole(str, Enum):
+    #GLOBAL_ADMIN = "global_admin"
     ADMIN = "admin"
     WAREHOUSE_MANAGER = "warehouse_manager"
     CASHIER = "cashier"
