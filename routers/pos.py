@@ -199,7 +199,7 @@ def get_pos_services(
 
 
 
-@router.post("/{pos_id}/sale", response_model=SaleResponse)
+'''@router.post("/{pos_id}/sale", response_model=SaleResponse)
 def create_sale(
     pos_id: int,
     sale: SaleCreate,
@@ -323,14 +323,7 @@ def create_sale(
         
     
     
-    
-    
-    ''' cash_register = db.query(CashRegister).filter(
-            CashRegister.pos_location_id == pos_id
-        ).first()
-        if cash_register:
-            cash_register.current_balance += cash
-    '''
+
     db.commit()
     db.refresh(db_sale)
 
@@ -351,7 +344,72 @@ def create_sale(
         pos_location_name=pos.name,
     )
 
+'''
 
+# create sale 
+@router.post("/{pos_id}/sale", response_model=SaleResponse)
+def create_sale(
+    pos_id: int,
+    sale: SaleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # ... validaciones existentes (POS, permisos) ...
+
+    # ← NUEVO: Validar crédito
+    is_credit = sale.sale_type == "credit"
+    client = None
+    if is_credit:
+        if not sale.client_id:
+            raise HTTPException(400, "Se requiere client_id para venta a crédito")
+        client = db.query(Client).filter(
+            Client.id == sale.client_id,
+            Client.is_active == True
+        ).first()
+        if not client:
+            raise HTTPException(404, "Cliente no encontrado")
+
+    # ... validar stock y calcular total (código existente) ...
+
+    # ← MODIFICADO: Validación de pagos según tipo
+    cash = Decimal(str(sale.cash_amount or 0))
+    transfer = Decimal(str(sale.transfer_amount or 0))
+    total_paid = cash + transfer
+
+    if is_credit:
+        if total_paid > total:
+            raise HTTPException(400, f"Pago ({total_paid}) no puede ser mayor al total ({total})")
+        change = Decimal("0.00")
+    else:
+        if total_paid < total:
+            raise HTTPException(
+                400,
+                f"Pago insuficiente. Total: {total}, recibido: {total_paid}"
+            )
+        change = (total_paid - total).quantize(Decimal("0.01"))
+
+    # ← MODIFICADO: Crear venta con client_id y sale_type
+    db_sale = Sale(
+        pos_location_id=pos_id,
+        cashier_id=current_user.id,
+        total_amount=total,
+        cash_amount=cash,
+        transfer_amount=transfer,
+        change_given=change,
+        sale_type="credit" if is_credit else "individual",
+        notes=sale.notes,
+        client_id=sale.client_id if is_credit else None,   # ← NUEVO
+    )
+    # ... resto del código (items, stock, cash register) ...
+
+    # ← MODIFICADO: Respuesta
+    balance = float(total - cash - transfer) if is_credit else 0.0
+    return SaleResponse(
+        # ... campos existentes ...
+        client_id=db_sale.client_id,
+        client_name=client.name if client else None,
+        balance=balance,
+    )
 
 from schemas.cash_schemas import PhysicalCountClose
 from models.inventory_models import POSStock, Product

@@ -38,6 +38,8 @@ class SaleCreate(BaseModel):
     cash_amount: float = Field(0.0, ge=0, description="Monto pagado en efectivo")
     transfer_amount: float = Field(0.0, ge=0, description="Monto pagado por transferencia")
     notes: Optional[str] = None
+    client_id: Optional[int] = None
+    sale_type: str = "individual"   # "individual" | "credit"
 
     
 
@@ -56,6 +58,7 @@ class SaleResponse(BaseModel):
     items: List[SaleItemResponse] = []
     cashier_name: Optional[str] = None
     pos_location_name: Optional[str] = None
+    balance: float = 0.0   # solo > 0 si es venta a crédito
 
     class Config:
         from_attributes = True
@@ -275,4 +278,141 @@ class PhysicalCountClose(BaseModel):
     transfer_amount: Optional[float] = 0.0  # <-- NUEVO
     notes: Optional[str] = None
     
+# SCHEMAS DE CCLIENTES 
+
+# ==================== CLIENTES ====================
+
+class ClientBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    document_number: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    address: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class ClientCreate(ClientBase):
+    pass
+
+
+class ClientUpdate(BaseModel):
+    name: Optional[str] = None
+    document_number: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    address: Optional[str] = None
+    notes: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class ClientResponse(ClientBase):
+    id: int
+    is_active: bool
+    created_at: datetime
+    balance: float = 0.0   # calculado al vuelo
+
+    class Config:
+        from_attributes = True
+
+
+# ==================== PAGOS DE CRÉDITO ====================
+
+class CreditPaymentCreate(BaseModel):
+    amount: float = Field(..., gt=0)
+    payment_method: str = Field(..., description="cash | transfer")
+    notes: Optional[str] = None
+
+
+class CreditPaymentResponse(BaseModel):
+    id: int
+    sale_id: int
+    client_id: int
+    client_name: Optional[str] = None
+    amount: float
+    payment_method: str
+    payment_date: datetime
+    notes: Optional[str] = None
+    received_by_id: int
+    received_by_name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class CreditSaleSummary(BaseModel):
+    """Una venta a crédito con su saldo actual."""
+    sale_id: int
+    sale_date: datetime
+    total_amount: float
+    paid_amount: float     # pagado al momento + credit_payments
+    balance: float         # lo que falta
     
+    
+    
+# otros Schemas Sale
+# ==================== CLIENTES ====================
+
+class ClientBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    document_number: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    address: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class ClientCreate(ClientBase):
+    pass
+
+
+class ClientUpdate(BaseModel):
+    name: Optional[str] = None
+    document_number: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    address: Optional[str] = None
+    notes: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class ClientResponse(ClientBase):
+    id: int
+    is_active: bool
+    created_at: datetime
+    balance: float = 0.0   # calculado al vuelo
+
+    class Config:
+        from_attributes = True
+
+
+# ==================== PAGOS DE CRÉDITO ====================
+
+class CreditPaymentCreate(BaseModel):
+    amount: float = Field(..., gt=0)
+    payment_method: str = Field(..., description="cash | transfer")
+    notes: Optional[str] = None
+
+
+class CreditPaymentResponse(BaseModel):
+    id: int
+    sale_id: int
+    client_id: int
+    client_name: Optional[str] = None
+    amount: float
+    payment_method: str
+    payment_date: datetime
+    notes: Optional[str] = None
+    received_by_id: int
+    received_by_name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class CreditSaleSummary(BaseModel):
+    """Una venta a crédito con su saldo actual."""
+    sale_id: int
+    sale_date: datetime
+    total_amount: float
+    paid_amount: float     # pagado al momento + credit_payments
+    balance: float         # lo que falta
