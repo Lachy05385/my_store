@@ -42,57 +42,45 @@
         /* Desglose */
         .desglose-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 12px;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 10px;
             margin-bottom: 15px;
         }
-
         .desglose-item {
             display: flex;
             align-items: center;
             gap: 8px;
             background: var(--gray-100);
-            padding: 10px 12px;
+            padding: 8px 12px;
             border-radius: 8px;
-            min-width: 0; /* permite que el contenido se ajuste */
         }
-
         .desglose-item label {
             font-weight: 600;
-            font-size: .8rem;
-            min-width: 60px;
-            white-space: nowrap;
+            font-size: .85rem;
+            min-width: 70px;
         }
-
         .desglose-item input {
-            width: 60px;
+            width: 70px;
             padding: 6px;
             border: 1px solid var(--gray-200);
             border-radius: 4px;
-            font-size: .85rem;
+            font-size: .9rem;
             text-align: right;
-            flex-shrink: 0;
         }
-
         .desglose-item .subtotal {
             font-weight: 700;
-            font-size: .8rem;
+            font-size: .85rem;
             color: var(--gray-700);
-            min-width: 70px;
+            min-width: 80px;
             text-align: right;
-            white-space: nowrap;
         }
-
-        /* Responsive: en pantallas muy pequeñas, 2 columnas o 1 */
-        @media (max-width: 600px) {
-            .desglose-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-        }
-        @media (max-width: 400px) {
-            .desglose-grid {
-                grid-template-columns: 1fr;
-            }
+        .desglose-total {
+            text-align: right;
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: var(--gray-900);
+            padding-top: 10px;
+            border-top: 2px solid var(--gray-200);
         }
 
         .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 10px; color: white; font-weight: 600; z-index: 9999; }
@@ -129,11 +117,8 @@
                     <div id="contenido" style="display:none;">
                         <!-- Alerta de transferencias pendientes -->
                         <div id="alertaPendientes" class="alerta" style="display:none;">
-                            <p>⚠️ Tienes <strong id="pendingTransfersCount">0</strong> transferencias pendientes y <strong id="pendingWithdrawalsCount">0</strong> solicitudes de retiro pendientes. Debes resolverlas antes de cerrar el turno.</p>
-                            <div style="display: flex; gap: 10px; margin-top: 10px;">
-                                <button class="btn btn-secondary btn-sm" onclick="window.location.href='/pos/transferencias'">Ir a transferencias</button>
-                                <button class="btn btn-secondary btn-sm" onclick="window.location.href='/cash/withdrawal-requests'">Ir a retiros</button>
-                            </div>
+                            <p>⚠️ Tienes <strong id="pendingCount">0</strong> transferencias pendientes de recibir. Debes recibirlas antes de cerrar el turno.</p>
+                            <button class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="window.location.href='/pos/transferencias'">Ir a transferencias</button>
                         </div>
 
                         <!-- Resumen de caja -->
@@ -203,11 +188,7 @@
 
         (async () => {
             const user = await initLayout('🔒 Cierre de Turno', 'Verificar efectivo y cerrar');
-            
             if (!user) return;
-
-
-
 
             const rol = (user.role || '').trim().toUpperCase();
             if (rol !== 'CASHIER') {
@@ -233,13 +214,10 @@
                 const data = await apiFetch(`/cash/register/${posId}/summary`);
                 resumen = data;
 
-                
-
                 // Mostrar alerta si hay transferencias pendientes
-                if (data.pending_transfers > 0 || data.pending_withdrawals > 0) {
+                if (data.pending_transfers > 0) {
                     document.getElementById('alertaPendientes').style.display = 'block';
-                    document.getElementById('pendingTransfersCount').textContent = data.pending_transfers;
-                    document.getElementById('pendingWithdrawalsCount').textContent = data.pending_withdrawals;
+                    document.getElementById('pendingCount').textContent = data.pending_transfers;
                     document.getElementById('btnCerrar').disabled = true;
                 } else {
                     document.getElementById('alertaPendientes').style.display = 'none';
@@ -411,19 +389,19 @@
             const contado = parseFloat(document.getElementById('contadoInput').value) || 0;
             const notas = document.getElementById('notasInput').value.trim();
 
-            if (!confirm('¿Estás seguro de cerrar el turno? Se generará una solicitud de retiro por el saldo total.')) return;
+            if (!confirm('¿Estás seguro de cerrar el turno? Esta acción no se puede deshacer.')) return;
 
             const btn = document.getElementById('btnCerrar');
             btn.disabled = true;
             btn.textContent = 'Cerrando...';
 
             try {
-                const res = await apiFetch(`/cash/register/${resumen.pos_id}/close-turn`, {
+                const res = await apiFetch(`/cash/register/${resumen.pos_id}/close`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ counted_cash: contado, notes: notas }),
                 });
-                showToast(res.message, 'success');
+                showToast(res.message, res.difference === 0 ? 'success' : 'warning');
                 setTimeout(() => window.location.href = '/panel', 2000);
             } catch (e) {
                 showToast(e.message, 'error');
@@ -431,6 +409,7 @@
                 btn.textContent = 'Cerrar turno';
             }
         }
+
         
     </script>
 </body>

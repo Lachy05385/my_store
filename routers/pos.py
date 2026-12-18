@@ -6,9 +6,9 @@ from models.user_models import User, UserRole
 from models.inventory_models import POSLocation, POSStock, Product
 from models.cash_models import Sale, SaleItem, CashRegister
 from schemas.inventory_schemas import POSLocationCreate, POSLocation as POSLocationSchema, POSStockWithProduct
-from schemas.cash_schemas import SaleCreate, SaleItemBase, SaleWithDetails, SaleItemCreate,SaleResponse
+from schemas.cash_schemas import SaleCreate, SaleItemBase, SaleWithDetails, SaleItemCreate,SaleResponse,ClientBase
 from decimal import Decimal
-from models.cash_models import Sale, SaleItem
+from models.cash_models import Sale, SaleItem, Client
 from routers.auth import get_current_user
 from datetime import datetime, time
 from schemas.cash_schemas import (
@@ -199,7 +199,7 @@ def get_pos_services(
 
 
 
-@router.post("/{pos_id}/sale", response_model=SaleResponse)
+'''@router.post("/{pos_id}/sale", response_model=SaleResponse)
 def create_sale(
     pos_id: int,
     sale: SaleCreate,
@@ -323,14 +323,7 @@ def create_sale(
         
     
     
-    
-    
-    ''' cash_register = db.query(CashRegister).filter(
-            CashRegister.pos_location_id == pos_id
-        ).first()
-        if cash_register:
-            cash_register.current_balance += cash
-    '''
+
     db.commit()
     db.refresh(db_sale)
 
@@ -349,6 +342,241 @@ def create_sale(
         items=sale_items_response,
         cashier_name=current_user.full_name,
         pos_location_name=pos.name,
+    )
+
+'''
+
+'''# create sale 2do
+@router.post("/{pos_id}/sale", response_model=SaleResponse)
+def create_sale(
+    pos_id: int,
+    sale: SaleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # ... validaciones existentes (POS, permisos) ...
+
+    # ← NUEVO: Validar crédito
+    is_credit = sale.sale_type == "credit"
+    client = None
+    if is_credit:
+        if not sale.client_id:
+            raise HTTPException(400, "Se requiere client_id para venta a crédito")
+        client = db.query(Client).filter(
+            Client.id == sale.client_id,
+            Client.is_active == True
+        ).first()
+        if not client:
+            raise HTTPException(404, "Cliente no encontrado")
+
+    # ... validar stock y calcular total (código existente) ...
+
+    # ← MODIFICADO: Validación de pagos según tipo
+    cash = Decimal(str(sale.cash_amount or 0))
+    transfer = Decimal(str(sale.transfer_amount or 0))
+    total_paid = cash + transfer
+
+    if is_credit:
+        if total_paid > total:
+            raise HTTPException(400, f"Pago ({total_paid}) no puede ser mayor al total ({total})")
+        change = Decimal("0.00")
+    else:
+        if total_paid < total:
+            raise HTTPException(
+                400,
+                f"Pago insuficiente. Total: {total}, recibido: {total_paid}"
+            )
+        change = (total_paid - total).quantize(Decimal("0.01"))
+
+    # ← MODIFICADO: Crear venta con client_id y sale_type
+    db_sale = Sale(
+        pos_location_id=pos_id,
+        cashier_id=current_user.id,
+        total_amount=total,
+        cash_amount=cash,
+        transfer_amount=transfer,
+        change_given=change,
+        sale_type="credit" if is_credit else "individual",
+        notes=sale.notes,
+        client_id=sale.client_id if is_credit else None,   # ← NUEVO
+    )
+    # ... resto del código (items, stock, cash register) ...
+
+    # ← MODIFICADO: Respuesta
+    balance = float(total - cash - transfer) if is_credit else 0.0
+    return SaleResponse(
+        # ... campos existentes ...
+        client_id=db_sale.client_id,
+        client_name=client.name if client else None,
+        balance=balance,
+    )'''
+
+
+# venta a credito 
+@router.post("/{pos_id}/sale", response_model=SaleResponse)
+def create_sale(
+    pos_id: int,
+    sale: SaleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # 1. Validar POS
+    pos = db.query(POSLocation).filter(POSLocation.id == pos_id).first()
+    if not pos:
+        raise HTTPException(404, "POS no encontrado")
+
+    # 2. Validar permisos
+    if current_user.role == UserRole.CASHIER and current_user.pos_location_id != pos_id:
+        raise HTTPException(403, "No tienes acceso a este POS")
+
+    # 3. Determinar si es venta a crédito
+    is_credit = sale.sale_type == "credit"
+
+    # 4. Si es crédito, validar cliente
+    client = None
+    if is_credit:
+        if not sale.client_id:
+            raise HTTPException(400, "Se requiere client_id para ventas a crédito")
+        client = db.query(Client).filter(
+            Client.id == sale.client_id,
+            Client.is_active == True
+        ).first()
+        if not client:
+            raise HTTPException(404, "Cliente no encontrado o inactivo")
+
+    # 5. Validar stock y calcular total
+    total = Decimal("0.0")
+    items_data = []
+
+    for item in sale.items:
+        product = db.query(Product).filter(Product.id == item.product_id).first()
+        if not product:
+            raise HTTPException(404, f"Producto {item.product_id} no encontrado")
+
+        if product.has_inventory:
+            pos_stock = db.query(POSStock).filter(
+                POSStock.pos_location_id == pos_id,
+                POSStock.product_id == item.product_id,
+            ).first()
+            if not pos_stock or Decimal(str(pos_stock.quantity)) < Decimal(str(item.quantity)):
+                raise HTTPException(
+                    400,
+                    f"Stock insuficiente para '{product.name}'. "
+                    f"Disponible: {pos_stock.quantity if pos_stock else 0}"
+                )
+
+        precio = Decimal(str(product.price))
+        cantidad = Decimal(str(item.quantity))
+        subtotal = precio * cantidad
+        total += subtotal
+
+        items_data.append({
+            "product_id": item.product_id,
+            "quantity": item.quantity,
+            "unit_price": precio,
+            "subtotal": subtotal,
+            "product_name": product.name,
+            "has_inventory": product.has_inventory,
+        })
+
+    # 6. Validar pagos según tipo de venta
+    cash = Decimal(str(sale.cash_amount or 0))
+    transfer = Decimal(str(sale.transfer_amount or 0))
+    total_paid = cash + transfer
+
+    if is_credit:
+        # Crédito: el pago no puede superar el total, pero puede ser menor o cero
+        if total_paid > total:
+            raise HTTPException(
+                400,
+                f"El pago ({total_paid}) no puede ser mayor al total ({total})"
+            )
+        change = Decimal("0.00")
+        balance = (total - total_paid).quantize(Decimal("0.01"))
+    else:
+        # Venta normal: debe pagar el total completo
+        if total_paid < total:
+            raise HTTPException(
+                400,
+                f"Pago insuficiente. Total: {total}, recibido: {total_paid}"
+            )
+        change = (total_paid - total).quantize(Decimal("0.01"))
+        balance = Decimal("0.00")
+
+    # 7. Crear la venta
+    db_sale = Sale(
+        pos_location_id=pos_id,
+        cashier_id=current_user.id,
+        total_amount=total,
+        cash_amount=cash,
+        transfer_amount=transfer,
+        change_given=change,
+        sale_type=sale.sale_type,
+        notes=sale.notes,
+        client_id=sale.client_id if is_credit else None,
+    )
+    db.add(db_sale)
+    db.flush()
+
+    # 8. Crear items y actualizar stock
+    sale_items_response = []
+    for item_data in items_data:
+        db_item = SaleItem(
+            sale_id=db_sale.id,
+            product_id=item_data["product_id"],
+            quantity=item_data["quantity"],
+            unit_price=item_data["unit_price"],
+            subtotal=item_data["subtotal"],
+        )
+        db.add(db_item)
+        db.flush()
+
+        if item_data["has_inventory"]:
+            pos_stock = db.query(POSStock).filter(
+                POSStock.pos_location_id == pos_id,
+                POSStock.product_id == item_data["product_id"],
+            ).first()
+            if pos_stock:
+                pos_stock.quantity -= Decimal(str(item_data["quantity"]))
+
+        sale_items_response.append({
+            "id": db_item.id,
+            "product_id": db_item.product_id,
+            "quantity": db_item.quantity,
+            "unit_price": float(db_item.unit_price),
+            "subtotal": float(db_item.subtotal),
+            "product_name": item_data["product_name"],
+        })
+
+    # 9. Actualizar caja (solo el efectivo recibido)
+    cash_register = db.query(CashRegister).filter(
+        CashRegister.pos_location_id == pos_id
+    ).first()
+    if cash_register:
+        balance_actual = Decimal(str(cash_register.current_balance))
+        cash_register.current_balance = balance_actual + cash
+
+    db.commit()
+    db.refresh(db_sale)
+
+    # 10. Respuesta
+    return SaleResponse(
+        id=db_sale.id,
+        pos_location_id=db_sale.pos_location_id,
+        cashier_id=db_sale.cashier_id,
+        total_amount=float(db_sale.total_amount),
+        cash_amount=float(db_sale.cash_amount),
+        transfer_amount=float(db_sale.transfer_amount),
+        change_given=float(db_sale.change_given),
+        sale_type=db_sale.sale_type,
+        notes=db_sale.notes,
+        sale_date=db_sale.sale_date,
+        items=sale_items_response,
+        cashier_name=current_user.full_name,
+        pos_location_name=pos.name,
+        client_id=db_sale.client_id,
+        client_name=client.name if client else None,
+        balance=float(balance),
     )
 
 

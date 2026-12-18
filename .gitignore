@@ -29,7 +29,7 @@ test/
 *.pem
 *.key
 secrets.json
-
+test_turso_db.py
 
 
 # === Sistema operativo ===
