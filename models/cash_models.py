@@ -5,6 +5,57 @@ from sqlalchemy import Numeric
 from database.database import Base
 from datetime import datetime,timedelta,timezone
 
+
+#  MODELOS DE CLIENTES 
+
+class Client(Base):
+    __tablename__ = "clients"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(200), nullable=False)
+    document_number = Column(String(50), nullable=True)   # DNI, RUC, cédula
+    phone = Column(String(30), nullable=True)
+    email = Column(String(100), nullable=True)
+    address = Column(String(250), nullable=True)
+    notes = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+
+    created_by = relationship("User", foreign_keys=[created_by_id])
+    sales = relationship("Sale", back_populates="client")
+    
+
+class CreditPayment(Base):
+    __tablename__ = "credit_payments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    sale_id = Column(Integer, ForeignKey("sales.id"), nullable=False)
+    client_id = Column(Integer, ForeignKey("clients.id"), nullable=False)
+    pos_location_id = Column(Integer, ForeignKey("pos_locations.id"), nullable=True)
+    amount = Column(Numeric(10, 3), nullable=False)
+    payment_method = Column(String(20), nullable=False)   # "cash" | "transfer"
+    payment_date = Column(DateTime, default=datetime.utcnow, nullable=False)
+    notes = Column(Text, nullable=True)
+    received_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+
+    sale = relationship("Sale", back_populates="credit_payments")
+    client = relationship("Client")
+    pos_location = relationship("POSLocation")
+    received_by = relationship("User", foreign_keys=[received_by_id])
+
+    # ✅ Esta relación debe llamarse "sale" (singular)
+    sale = relationship("Sale", back_populates="credit_payments")
+    client = relationship("Client")
+
+
+
+
+
+
+
+
+
 class Sale(Base):
     __tablename__ = "sales"
 
@@ -25,11 +76,19 @@ class Sale(Base):
     notes = Column(Text, nullable=True)
 
     sale_date = Column(DateTime(timezone=True), server_default=func.now())
-
+    client_id = Column(Integer,ForeignKey("clients.id"),nullable=True)
+    #sales = relationship("Sale", back_populates="client")
+    
     # Relaciones
     pos_location = relationship("POSLocation", back_populates="sales")
     cashier = relationship("User", back_populates="sales")
     sale_items = relationship("SaleItem", back_populates="sale", cascade="all, delete-orphan")
+    client = relationship("Client", back_populates="sales")
+    
+    credit_payments = relationship("CreditPayment", back_populates="sale", cascade="all, delete-orphan"    )
+    
+    
+    
     
 class SaleItem(Base):
     __tablename__ = "sale_items"
@@ -117,40 +176,3 @@ class CashClosure(Base):
     
     
 
-#  MODELOS DE CLIENTES 
-
-class Client(Base):
-    __tablename__ = "clients"
-
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(200), nullable=False)
-    document_number = Column(String(50), nullable=True)   # DNI, RUC, cédula
-    phone = Column(String(30), nullable=True)
-    email = Column(String(100), nullable=True)
-    address = Column(String(250), nullable=True)
-    notes = Column(Text, nullable=True)
-    is_active = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
-
-    created_by = relationship("User", foreign_keys=[created_by_id])
-    sales = relationship("Sale", back_populates="client")
-
-
-class CreditPayment(Base):
-    __tablename__ = "credit_payments"
-
-    id = Column(Integer, primary_key=True, index=True)
-    sale_id = Column(Integer, ForeignKey("sales.id"), nullable=False)
-    client_id = Column(Integer, ForeignKey("clients.id"), nullable=False)
-    pos_location_id = Column(Integer, ForeignKey("pos_locations.id"), nullable=True)
-    amount = Column(Numeric(10, 3), nullable=False)
-    payment_method = Column(String(20), nullable=False)   # "cash" | "transfer"
-    payment_date = Column(DateTime, default=datetime.utcnow, nullable=False)
-    notes = Column(Text, nullable=True)
-    received_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-
-    sale = relationship("Sale", back_populates="credit_payments")
-    client = relationship("Client")
-    pos_location = relationship("POSLocation")
-    received_by = relationship("User", foreign_keys=[received_by_id])

@@ -35,12 +35,14 @@ async def usuarios_page():
     return FileResponse("templates/usuarios.html")
 
 
-'''@router.get("/portafolio", include_in_schema=False)
-async def portafolio_page():
-    return FileResponse("templates/portafolio.html")'''
 
+@router.get("/pos/clientes", include_in_schema=False)
+def page_clientes():
+    return FileResponse("templates/pos/clientes.html")
 
-
+@router.get("/pos/credito", include_in_schema=False)
+def page_credito():
+    return FileResponse("templates/pos/credito.html")
 
 @router.get("/proveedores", include_in_schema=False)
 def page_proveedores():
