@@ -458,7 +458,7 @@ def read_withdrawal_requests(
     return result'''
 
 
-'''@router.post("/register/{pos_id}/close-turn")
+@router.post("/register/{pos_id}/close-turn")
 def close_turn(
     pos_id: int,
     data: dict,
@@ -593,7 +593,8 @@ def close_turn(
         withdrawal_request_id=closure.withdrawal_request_id,
         pos_name=register.pos_location.name if register.pos_location else None,
         cashier_name=current_user.full_name,
-    )'''
+    )
+    
 from datetime import date, time
 
 @router.get("/closures")
@@ -836,7 +837,7 @@ def get_sales_by_pos(
 
 
 
-@router.post("/register/{pos_id}/close-turn")
+'''@router.post("/register/{pos_id}/close-turn")
 def close_turn(
     pos_id: int,
     data: dict,  # { "counted_cash": float, "notes": str }
@@ -916,7 +917,7 @@ def close_turn(
         "message": "Turno cerrado correctamente. Se generó una solicitud de retiro por el saldo total."
     }
 
-
+'''
 
 
 
@@ -1170,7 +1171,7 @@ def get_register_summary(
     }
 
 
-@router.post("/register/{pos_id}/close")
+'''@router.post("/register/{pos_id}/close")
 def close_register(
     pos_id: int,
     data: dict,   # { "counted_cash": float, "notes": str }
@@ -1217,7 +1218,7 @@ def close_register(
         "difference": difference,
         "message": "Cierre de turno registrado correctamente" if difference == 0 else f"Cierre con diferencia de ${difference:.2f}",
     }
-    
+    '''
 from pydantic import BaseModel
 from typing import Dict
 

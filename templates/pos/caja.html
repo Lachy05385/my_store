@@ -400,20 +400,6 @@
                                 <span class="label">Cambio</span>
                                 <span class="value" id="vueltoValue">$0.00</span>
                             </div>
-                            <!-- Cliente opcional -->
-                            <div style="margin-bottom: 15px;">
-                                <label style="font-weight: 700; color: var(--gray-900); font-size: .9em; display: block; margin-bottom: 8px;">
-                                    👤 Cliente <span style="color: var(--gray-500); font-weight: 400; font-size: .8em;">(opcional)</span>
-                                </label>
-                                <div style="position: relative;">
-                                    <input type="text" id="clienteSearch" placeholder="🔍 Buscar cliente por nombre o documento..." autocomplete="off"
-                                        style="width:100%; padding:10px 12px; border:2px solid var(--gray-200); border-radius:var(--radius-sm); font-size:.9rem; outline:none; background:white;">
-                                    <div id="clienteDropdown" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:2px solid var(--gray-200); border-top:none; border-radius:0 0 var(--radius-sm) var(--radius-sm); max-height:220px; overflow-y:auto; z-index:100; box-shadow:0 8px 20px rgba(0,0,0,.1);"></div>
-                                </div>
-                                <div id="clienteSeleccionado" style="display:none; margin-top:8px; padding:8px 12px; background:#eef2ff; border-radius:8px; font-size:.85rem; color:var(--primary-dark); font-weight:600;">
-                                    <!-- Se llena con el cliente seleccionado -->
-                                </div>
-                            </div>
                             <button class="btn btn-primary btn-cobrar" id="btnCobrar" onclick="cobrar()" disabled>
                                 💰 Cobrar
                             </button>
@@ -649,88 +635,7 @@
                 showToast(e.message, 'error');
             }
         }
-        // ========== CLIENTE OPCIONAL EN VENTA ==========
-        let clientesCache = [];
-        let clienteSeleccionado = null;
 
-        async function cargarClientes() {
-            try {
-                clientesCache = await apiFetch('/clients/');
-            } catch (e) {
-                console.warn('Error cargando clientes:', e.message);
-            }
-        }
-
-        function initClienteSearch() {
-            const input = document.getElementById('clienteSearch');
-            const dropdown = document.getElementById('clienteDropdown');
-            const seleccionado = document.getElementById('clienteSeleccionado');
-            if (!input) return;
-
-            input.addEventListener('input', () => {
-                const q = input.value.trim().toLowerCase();
-                clienteSeleccionado = null;
-                seleccionado.style.display = 'none';
-
-                if (!q) {
-                    dropdown.style.display = 'none';
-                    return;
-                }
-
-                const filtrados = clientesCache.filter(c =>
-                    c.name.toLowerCase().includes(q) ||
-                    (c.document_number && c.document_number.toLowerCase().includes(q))
-                ).slice(0, 20);
-
-                if (!filtrados.length) {
-                    dropdown.innerHTML = '<div style="padding:12px; color:var(--gray-500); font-size:.85rem;">Sin resultados</div>';
-                    dropdown.style.display = 'block';
-                    return;
-                }
-
-                dropdown.innerHTML = filtrados.map(c => `
-                    <div class="cliente-option" data-id="${c.id}" data-name="${escapeHtml(c.name)}" data-doc="${escapeHtml(c.document_number || '')}"
-                        style="padding:10px 12px; cursor:pointer; border-bottom:1px solid var(--gray-100); font-size:.9rem;"
-                        onmouseover="this.style.background='#f7fafc'" onmouseout="this.style.background='white'">
-                        <strong>${escapeHtml(c.name)}</strong>
-                        ${c.document_number ? `<span style="color:var(--gray-500); margin-left:8px;">${escapeHtml(c.document_number)}</span>` : ''}
-                    </div>
-                `).join('');
-                dropdown.style.display = 'block';
-
-                dropdown.querySelectorAll('.cliente-option').forEach(el => {
-                    el.addEventListener('click', () => {
-                        clienteSeleccionado = clientesCache.find(x => x.id === parseInt(el.dataset.id));
-                        input.value = el.dataset.name;
-                        seleccionado.innerHTML = `
-                            ✅ <strong>${el.dataset.name}</strong>
-                            ${el.dataset.doc ? ' — ' + el.dataset.doc : ''}
-                            <button type="button" onclick="quitarClienteSeleccionado()" style="margin-left:8px; background:none; border:none; color:var(--danger); cursor:pointer; font-weight:700;">✕</button>
-                        `;
-                        seleccionado.style.display = 'block';
-                        dropdown.style.display = 'none';
-                    });
-                });
-            });
-
-            document.addEventListener('click', (e) => {
-                if (!e.target.closest('#clienteSearch') && !e.target.closest('#clienteDropdown')) {
-                    dropdown.style.display = 'none';
-                }
-            });
-
-            input.addEventListener('focus', () => {
-                if (input.value.trim() && !clienteSeleccionado) {
-                    input.dispatchEvent(new Event('input'));
-                }
-            });
-        }
-
-        function quitarClienteSeleccionado() {
-            clienteSeleccionado = null;
-            document.getElementById('clienteSearch').value = '';
-            document.getElementById('clienteSeleccionado').style.display = 'none';
-        }
         async function confirmarCancelacion() {
             if (!transferenciaSeleccionada) return;
             const id = transferenciaSeleccionada.id;
@@ -896,54 +801,32 @@
         }
 
         // ========== COBRAR ==========
-       async function cobrar() {
+        async function cobrar() {
             if (!carrito.length) return;
 
             const efectivo = parseFloat(document.getElementById('pagoEfectivo').value) || 0;
             const transferencia = parseFloat(document.getElementById('pagoTransferencia').value) || 0;
-            const pagado = efectivo + transferencia;
-            const total = carrito.reduce((sum, i) => sum + i.price * i.quantity, 0);
-
-            if (pagado < total) {
-                showToast('El pago es insuficiente', 'warning');
-                return;
-            }
 
             const btn = document.getElementById('btnCobrar');
             btn.disabled = true;
             btn.textContent = 'Procesando...';
 
-            const payload = {
-                items: carrito.map(c => ({ product_id: c.product_id, quantity: c.quantity })),
-                cash_amount: efectivo,
-                transfer_amount: transferencia,
-                sale_type: 'individual',
-            };
-
-            // 👇 Si hay cliente seleccionado, incluirlo en el payload
-            if (clienteSeleccionado) {
-                payload.client_id = clienteSeleccionado.id;
-            }
-
             try {
                 const venta = await apiFetch(`/pos/${posId}/sale`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload),
+                    body: JSON.stringify({
+                        items: carrito.map(c => ({ product_id: c.product_id, quantity: c.quantity })),
+                        cash_amount: efectivo,
+                        transfer_amount: transferencia,
+                    }),
                 });
 
-                let msg = `✅ Venta #${venta.id} registrada. Cambio: $${venta.change_given.toFixed(2)}`;
-                if (clienteSeleccionado) {
-                    msg += ` — Cliente: ${clienteSeleccionado.name}`;
-                }
-                showToast(msg, 'success');
-
+                showToast(`✅ Venta #${venta.id} registrada. Cambio: $${venta.change_given.toFixed(2)}`, 'success');
                 carrito = [];
                 document.getElementById('pagoEfectivo').value = 0;
                 document.getElementById('pagoTransferencia').value = 0;
-                quitarClienteSeleccionado();
                 renderCarrito();
-
                 await Promise.all([cargarStockPOS(), cargarSaldoCaja()]);
             } catch (e) {
                 showToast(e.message, 'error');
