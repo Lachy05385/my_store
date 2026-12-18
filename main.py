@@ -18,7 +18,7 @@ from models.cash_models import Base as CashBase
 
 # Importar routers
 from routers import auth, users, categories, warehouse, pos, cash, suppliers, pages, returns,adjustments,clients
-
+import create_admin
 # Crear todas las tablas en la base de datos
 Base.metadata.create_all(bind=engine)
 
