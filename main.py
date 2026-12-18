@@ -14,11 +14,11 @@ from database.database import engine, Base, get_db
 from models.user_models import Base as UserBase
 from models.inventory_models import Base as InventoryBase
 from models.cash_models import Base as CashBase
-
+from inicializar import initialize_database
 
 # Importar routers
 from routers import auth, users, categories, warehouse, pos, cash, suppliers, pages, returns,adjustments,clients
-import create_admin
+initialize_database()
 # Crear todas las tablas en la base de datos
 Base.metadata.create_all(bind=engine)
 
