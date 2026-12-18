@@ -458,7 +458,7 @@ def read_withdrawal_requests(
     return result'''
 
 
-@router.post("/register/{pos_id}/close-turn")
+@router.post("/register/{pos_id}/close")
 def close_turn(
     pos_id: int,
     data: dict,
@@ -469,8 +469,6 @@ def close_turn(
         raise HTTPException(403, "Solo el cajero puede cerrar su turno")
     if current_user.pos_location_id != pos_id:
         raise HTTPException(403, "No tienes acceso a este POS")
-
-    
 
     # Verificar transferencias pendientes
     pending_transfers = db.query(TransferToPOS).filter(
@@ -496,14 +494,7 @@ def close_turn(
     expected = float(register.current_balance)
     difference = round(counted - expected, 2)
 
-    
-    
-    
-    
     if abs(difference) > 0.01:
-        
-        print(f"El efectivo contado (${counted:.2f}) no coincide con el esperado (${expected:.2f}). ")
-        print(f"Diferencia: ${difference:.2f}.")
         raise HTTPException(
             400,
             f"El efectivo contado (${counted:.2f}) no coincide con el esperado (${expected:.2f}). "
@@ -511,7 +502,7 @@ def close_turn(
         )
 
     # Ventas del día (para guardar en el cierre)
-
+    from datetime import datetime, time
     today = datetime.today().date()
     start = datetime.combine(today, time.min)
     end = datetime.combine(today, time.max)
@@ -552,7 +543,6 @@ def close_turn(
         withdrawal_request_id = request.id
 
     # Guardar el cierre de caja
-    # Guardar el cierre
     closure = CashClosure(
         pos_location_id=pos_id,
         cashier_id=current_user.id,
@@ -568,8 +558,6 @@ def close_turn(
         withdrawal_request_id=withdrawal_request_id,
     )
     db.add(closure)
-    db.commit()
-    db.refresh(closure)
 
     # Cerrar turno: saldo a 0
     register.current_balance = 0.0
@@ -577,23 +565,19 @@ def close_turn(
     db.commit()
     db.refresh(closure)
 
-    return CashClosureResponse(
-        id=closure.id,
-        pos_location_id=closure.pos_location_id,
-        cashier_id=closure.cashier_id,
-        expected_cash=float(closure.expected_cash),
-        counted_cash=float(closure.counted_cash),
-        difference=float(closure.difference),
-        total_sales=float(closure.total_sales),
-        cash_sales=float(closure.cash_sales),
-        transfer_sales=float(closure.transfer_sales),
-        total_withdrawals=float(closure.total_withdrawals),
-        notes=closure.notes,
-        closure_date=closure.closure_date,
-        withdrawal_request_id=closure.withdrawal_request_id,
-        pos_name=register.pos_location.name if register.pos_location else None,
-        cashier_name=current_user.full_name,
-    )
+    return {
+        "id": closure.id,
+        "pos_id": pos_id,
+        "pos_name": register.pos_location.name if register.pos_location else "—",
+        "expected": expected,
+        "counted": counted,
+        "difference": difference,
+        "total_sales": total_sales,
+        "total_withdrawals": total_withdrawals,
+        "withdrawal_created": withdrawal_request_id is not None,
+        "withdrawal_amount": expected if withdrawal_request_id else 0,
+        "message": "Turno cerrado correctamente. Se generó una solicitud de retiro por el saldo total."
+    }
     
 from datetime import date, time
 
@@ -837,87 +821,6 @@ def get_sales_by_pos(
 
 
 
-'''@router.post("/register/{pos_id}/close-turn")
-def close_turn(
-    pos_id: int,
-    data: dict,  # { "counted_cash": float, "notes": str }
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """
-    Cierra el turno de caja:
-    1. Verifica que no haya transferencias pendientes ni retiros pendientes.
-    2. Compara el efectivo contado con el esperado.
-    3. Crea una solicitud de retiro por el saldo total (aprobada automáticamente).
-    4. Cierra el turno y deja el saldo en 0.
-    """
-    if current_user.role != UserRole.CASHIER:
-        raise HTTPException(403, "Solo el cajero puede cerrar su turno")
-    if current_user.pos_location_id != pos_id:
-        raise HTTPException(403, "No tienes acceso a este POS")
-
-    # Verificar transferencias pendientes
-    pending_transfers = db.query(TransferToPOS).filter(
-        TransferToPOS.pos_location_id == pos_id,
-        TransferToPOS.status == "pending"
-    ).count()
-    if pending_transfers > 0:
-        raise HTTPException(400, f"Hay {pending_transfers} transferencias pendientes de recibir")
-
-    # Verificar retiros pendientes (solicitudes no aprobadas/rechazadas)
-    pending_withdrawals = db.query(CashWithdrawalRequest).filter(
-        CashWithdrawalRequest.pos_location_id == pos_id,
-        CashWithdrawalRequest.status == "pending"
-    ).count()
-    if pending_withdrawals > 0:
-        raise HTTPException(400, f"Hay {pending_withdrawals} solicitudes de retiro pendientes. Cancélalas o recházalas antes de cerrar.")
-
-    register = db.query(CashRegister).filter(CashRegister.pos_location_id == pos_id).first()
-    if not register:
-        raise HTTPException(404, "Caja registradora no encontrada")
-
-    counted = float(data.get("counted_cash", 0))
-    expected = float(register.current_balance)
-    difference = counted - expected
-
-    # Si hay diferencia, no permitir cerrar (o permitir con advertencia)
-    if abs(difference) > 0.01:
-        raise HTTPException(
-            400,
-            f"El efectivo contado (${counted:.2f}) no coincide con el esperado (${expected:.2f}). "
-            f"Diferencia: ${difference:.2f}. Revisa antes de cerrar."
-        )
-
-    # Crear solicitud de retiro automática por el saldo total
-    if expected > 0:
-        request = CashWithdrawalRequest(
-            pos_location_id=pos_id,
-            cashier_id=current_user.id,
-            amount=expected,
-            reason="Cierre de turno - Retiro automático",
-            status=WithdrawalStatus.APPROVED,  # Aprobado automáticamente
-            authorizer_id=current_user.id,     # El mismo cajero (o un admin si se prefiere)
-            authorized_date=datetime.utcnow(),
-        )
-        db.add(request)
-
-    # Cerrar turno: saldo a 0
-    register.current_balance = 0.0
-
-    db.commit()
-
-    return {
-        "pos_id": pos_id,
-        "pos_name": register.pos_location.name if register.pos_location else "—",
-        "expected": expected,
-        "counted": counted,
-        "difference": difference,
-        "withdrawal_created": expected > 0,
-        "withdrawal_amount": expected if expected > 0 else 0,
-        "message": "Turno cerrado correctamente. Se generó una solicitud de retiro por el saldo total."
-    }
-
-'''
 
 
 
@@ -1171,54 +1074,7 @@ def get_register_summary(
     }
 
 
-'''@router.post("/register/{pos_id}/close")
-def close_register(
-    pos_id: int,
-    data: dict,   # { "counted_cash": float, "notes": str }
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """
-    Cierra el turno de caja. Verifica que no haya transferencias pendientes.
-    Compara el efectivo contado con el esperado.
-    """
-    if current_user.role != UserRole.CASHIER:
-        raise HTTPException(403, "Solo el cajero puede cerrar su turno")
-    if current_user.pos_location_id != pos_id:
-        raise HTTPException(403, "No tienes acceso a este POS")
 
-    # Verificar transferencias pendientes
-    pending = db.query(TransferToPOS).filter(
-        TransferToPOS.pos_location_id == pos_id,
-        TransferToPOS.status == "pending"
-    ).count()
-    if pending > 0:
-        raise HTTPException(400, f"Hay {pending} transferencias pendientes de recibir. Recíbelas antes de cerrar.")
-
-    register = db.query(CashRegister).filter(CashRegister.pos_location_id == pos_id).first()
-    if not register:
-        raise HTTPException(404, "Caja registradora no encontrada")
-
-    counted = float(data.get("counted_cash", 0))
-    expected = float(register.current_balance)
-    difference = counted - expected
-
-    # Registrar cierre (puedes crear un modelo CashClosure o solo actualizar el balance)
-    # Por simplicidad, actualizamos el balance al contado y guardamos una nota.
-    register.current_balance = counted
-    # Opcional: guardar un registro de cierre en una tabla aparte.
-
-    db.commit()
-
-    return {
-        "pos_id": pos_id,
-        "pos_name": register.pos_location.name if register.pos_location else "—",
-        "expected": expected,
-        "counted": counted,
-        "difference": difference,
-        "message": "Cierre de turno registrado correctamente" if difference == 0 else f"Cierre con diferencia de ${difference:.2f}",
-    }
-    '''
 from pydantic import BaseModel
 from typing import Dict
 
