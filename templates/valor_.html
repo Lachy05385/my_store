@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MiPOS — Valor de negocio</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #273549;
+    --border: #334155;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --primary: #38bdf8;
+    --primary-dark: #0ea5e9;
+    --accent: #f59e0b;
+    --success: #22c55e;
+    --danger: #ef4444;
+    --radius: 14px;
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1e3a5f 0%, var(--bg) 60%);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: 40px 16px 80px;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+
+  /* Hero */
+  .hero { text-align: center; margin-bottom: 56px; }
+  .badge {
+    display: inline-block;
+    background: rgba(56,189,248,.12);
+    color: var(--primary);
+    border: 1px solid rgba(56,189,248,.35);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    margin-bottom: 18px;
+  }
+  .hero h1 {
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    margin-bottom: 14px;
+  }
+  .hero h1 span { color: var(--primary); }
+  .hero p {
+    color: var(--text-muted);
+    font-size: 17px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  /* Secciones */
+  section { margin-bottom: 56px; }
+  section h2 {
+    font-size: 24px;
+    font-weight: 800;
+    margin-bottom: 8px;
+    letter-spacing: -.5px;
+  }
+  section .lead {
+    color: var(--text-muted);
+    font-size: 15px;
+    margin-bottom: 26px;
+    max-width: 760px;
+  }
+
+  /* Grid de problemas */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    transition: transform .2s, border-color .2s;
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--primary); }
+  .card .icon {
+    font-size: 26px;
+    margin-bottom: 10px;
+    display: block;
+  }
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .card p { color: var(--text-muted); font-size: 14px; line-height: 1.55; }
+
+  /* Tabla de valor */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
+  th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  td:first-child { font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .money { color: var(--success); font-weight: 700; }
+  .money-neg { color: var(--danger); font-weight: 700; }
+
+  /* Bloque de valor total */
+  .value-box {
+    background: linear-gradient(135deg, rgba(56,189,248,.12), rgba(245,158,11,.08));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    text-align: center;
+  }
+  .value-box .label {
+    color: var(--text-muted);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .value-box .big {
+    font-size: clamp(32px, 6vw, 52px);
+    font-weight: 800;
+    color: var(--primary);
+    letter-spacing: -1px;
+    margin-bottom: 8px;
+  }
+  .value-box .sub {
+    color: var(--text-muted);
+    font-size: 14px;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  /* Comparativa */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  .compare-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .compare-card h3 { font-size: 15px; margin-bottom: 6px; }
+  .compare-card .price-tag {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--primary);
+    margin-bottom: 10px;
+  }
+  .compare-card ul { list-style: none; padding: 0; margin: 0; }
+  .compare-card ul li {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    display: flex;
+    gap: 6px;
+  }
+  .compare-card ul li::before { content: "·"; color: var(--primary); font-weight: 700; }
+
+  /* Roadmap */
+  .roadmap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+  .roadmap-item {
+    display: flex;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    align-items: flex-start;
+  }
+  .roadmap-item:last-child { border-bottom: none; }
+  .roadmap-item .status {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+  .status.done { background: rgba(34,197,94,.15); color: var(--success); border: 1px solid rgba(34,197,94,.35); }
+  .status.soon { background: rgba(245,158,11,.15); color: var(--accent); border: 1px solid rgba(245,158,11,.35); }
+  .roadmap-item h4 { font-size: 14.5px; margin-bottom: 2px; }
+  .roadmap-item p { font-size: 13px; color: var(--text-muted); }
+
+  /* CTA */
+  .final-cta {
+    text-align: center;
+    background: linear-gradient(135deg, rgba(56,189,248,.15), rgba(245,158,11,.10));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 40px 24px;
+  }
+  .final-cta h2 { font-size: 24px; margin-bottom: 10px; }
+  .final-cta p { color: var(--text-muted); margin-bottom: 22px; font-size: 15px; }
+  .final-cta a {
+    display: inline-block;
+    background: var(--primary);
+    color: #0b1220;
+    padding: 14px 28px;
+    border-radius: 10px;
+    font-weight: 800;
+    text-decoration: none;
+    font-size: 15px;
+    transition: background .2s;
+  }
+  .final-cta a:hover { background: var(--primary-dark); }
+
+  .footer-note {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    margin-top: 30px;
+  }
+
+  @media (max-width: 640px) {
+    .hero p { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HERO -->
+  <header class="hero">
+    <span class="badge">🇨🇺 Hecho para Cuba</span>
+    <h1>MiPOS — <span>valor de negocio</span></h1>
+    <p>No es un POS más. Es un sistema de control interno real para negocios que venden al contado y a crédito, con caja como cuenta corriente, cadena de custodia del efectivo, y visibilidad remota del dueño.</p>
+  </header>
+
+  <!-- PROBLEMAS QUE RESUELVE -->
+  <section>
+    <h2>¿Qué problemas resuelve?</h2>
+    <p class="lead">Estos son los dolores reales de un negocio cubano con varios puntos de venta. MiPOS los ataca uno por uno.</p>
+    <div class="grid">
+      <div class="card">
+        <span class="icon">📦</span>
+        <h3>No saber cuánto hay ni dónde está</h3>
+        <p>Antes: "creo que quedan 5 cajas en la tienda del centro". Ahora: stock por producto y por local, en segundos, desde el celular.</p>
+      </div>
+      <div class="card">
+        <span class="icon">💸</span>
+        <h3>La caja no cuadra al final del día</h3>
+        <p>Antes: "¿por qué falta dinero?". Ahora: cierre de turno con desglose de billetes, comparación contado vs esperado, sobrante/faltante registrado, cadena de custodia.</p>
+      </div>
+      <div class="card">
+        <span class="icon">🧾</span>
+        <h3>No saber quién debe y cuánto</h3>
+        <p>Antes: deuda en un cuaderno. Ahora: cuentas por cobrar por cliente, pagos parciales, límite de crédito, bloqueo por mora, reporte de morosos.</p>
+      </div>
+      <div class="card">
+        <span class="icon">🔐</span>
+        <h3>El cajero puede hacer lo que quiera</h3>
+        <p>Antes: el cajero ajusta stock y aprueba retiros. Ahora: separación de funciones. El cajero opera, el admin autoriza, el almacén ajusta. Cada uno ve solo lo suyo.</p>
+      </div>
+      <div class="card">
+        <span class="icon">🌐</span>
+        <h3>No hay visibilidad remota</h3>
+        <p>Antes: el dueño no sabe qué pasa en cada local hasta que va. Ahora: dashboard en tiempo real cuando hay conexión, con ventas, stock, caja y deuda por local.</p>
+      </div>
+      <div class="card">
+        <span class="icon">⚡</span>
+        <h3>Se va la luz y se pierden ventas</h3>
+        <p>Antes: si se apaga el POS, no se registra nada. Ahora: conteo físico calcula lo vendido por diferencia, registra la venta y calcula el efectivo esperado. No se pierden las operaciones.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- VALOR ECONÓMICO -->
+  <section>
+    <h2>¿Cuánto vale para tu negocio?</h2>
+    <p class="lead">Un negocio con 2 locales y 2 cajas por local pierde dinero por descuadres, crédito sin control, y falta de visibilidad. Esto es lo que MiPOS le ahorra.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Problema</th>
+            <th>Pérdida estimada al año</th>
+            <th>Con MiPOS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Descuadre de caja (faltantes no detectados)</td>
+            <td class="money-neg">−500 a −2,000 USD</td>
+            <td class="money">Cierre con cadena de custodia</td>
+          </tr>
+          <tr>
+            <td>Crédito sin control (clientes morosos)</td>
+            <td class="money-neg">−1,000 a −5,000 USD</td>
+            <td class="money">Cuentas por cobrar + bloqueo por mora</td>
+          </tr>
+          <tr>
+            <td>Inventario perdido o dañado sin registro</td>
+            <td class="money-neg">−500 a −3,000 USD</td>
+            <td class="money">Conteo físico + devoluciones al almacén</td>
+          </tr>
+          <tr>
+            <td>Tiempo del dueño supervisando locales</td>
+            <td class="money-neg">−1,000 a −3,000 USD</td>
+            <td class="money">Dashboard remoto en tiempo real</td>
+          </tr>
+          <tr>
+            <td>Ventas perdidas por falta de stock</td>
+            <td class="money-neg">−500 a −2,000 USD</td>
+            <td class="money">Alertas de stock mínimo</td>
+          </tr>
+          <tr>
+            <td>Errores humanos en cierres y reportes</td>
+            <td class="money-neg">−300 a −1,000 USD</td>
+            <td class="money">Cálculo automático + auditoría</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <br>
+    <div class="value-box">
+      <div class="label">Ahorro estimado al año</div>
+      <div class="big">3,800 – 16,000 USD</div>
+      <div class="sub">Para un negocio con 2 locales y 2 cajas por local. MiPOS cuesta una fracción de eso.</div>
+    </div>
+  </section>
+
+  <!-- DIFERENCIADORES -->
+  <section>
+    <h2>¿Qué hace que MiPOS valga más que un POS común?</h2>
+    <p class="lead">Estos son los diferenciadores que no tienen QuickSell, SistemaMercados ni TecnoTáctil.</p>
+    <div class="grid">
+      <div class="card">
+        <span class="icon">🏦</span>
+        <h3>Caja como cuenta corriente</h3>
+        <p>El efectivo esperado no es "las ventas del día". Es el saldo actual: saldo inicial + entradas − salidas. Los retiros y cierres ajustan la cuenta. Es control interno real.</p>
+      </div>
+      <div class="card">
+        <span class="icon">🔗</span>
+        <h3>Cadena de custodia del efectivo</h3>
+        <p>El cajero cierra, el dinero queda en sus manos hasta que lo entrega, y la entrega queda registrada con firma de ambos. Si falta dinero, la cadena determina quién responde.</p>
+      </div>
+      <div class="card">
+        <span class="icon">⚖️</span>
+        <h3>Separación de funciones</h3>
+        <p>El admin ve pero no toca la caja. El cajero opera pero no autoriza retiros. El almacén ajusta stock pero no opera caja. Evita fraude del cajero y del dueño.</p>
+      </div>
+      <div class="card">
+        <span class="icon">📊</span>
+        <h3>Conteo físico como rendición de cuentas</h3>
+        <p>El cajero cuenta lo que físicamente está en el punto. El sistema calcula lo vendido por diferencia. Si se fue la luz, no se pierden las operaciones.</p>
+      </div>
+      <div class="card">
+        <span class="icon">💳</span>
+        <h3>Crédito formal con autorización</h3>
+        <p>El cajero no autoriza crédito. El admin sí. Cuentas por cobrar por cliente, pagos parciales, límite de crédito, bloqueo por mora, reporte de morosos.</p>
+      </div>
+      <div class="card">
+        <span class="icon">📈</span>
+        <h3>Ventas ≠ cobros</h3>
+        <p>La venta a crédito descuenta stock y suma a ventas, pero no suma a efectivo en caja. Solo el abono suma. El reporte muestra ambos por separado.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPARATIVA -->
+  <section>
+    <h2>Comparado con lo que hay en Cuba</h2>
+    <p class="lead">MiPOS no compite por precio con QuickSell. Compite por valor con TecnoTáctil, y gana en funciones.</p>
+    <div class="compare-grid">
+      <div class="compare-card">
+        <h3>QuickSell</h3>
+        <div class="price-tag">~5 USD/mes</div>
+        <ul>
+          <li>1 local</li>
+          <li>Sin crédito formal</li>
+          <li>Sin cadena de custodia</li>
+          <li>Sin caja como cuenta corriente</li>
+          <li>Offline sí</li>
+        </ul>
+      </div>
+      <div class="compare-card">
+        <h3>SistemaMercados</h3>
+        <div class="price-tag">~8 USD/mes</div>
+        <ul>
+          <li>1 local</li>
+          <li>Sin crédito formal</li>
+          <li>Sin cadena de custodia</li>
+          <li>Sin caja como cuenta corriente</li>
+          <li>Offline sí</li>
+        </ul>
+      </div>
+      <div class="compare-card">
+        <h3>TecnoTáctil</h3>
+        <div class="price-tag">25 USD/mes</div>
+        <ul>
+          <li>1 local, 2 cajas</li>
+          <li>Sin crédito formal</li>
+          <li>Sin cadena de custodia</li>
+          <li>Sin caja como cuenta corriente</li>
+          <li>Offline sí</li>
+        </ul>
+      </div>
+      <div class="compare-card" style="border-color: var(--primary); background: linear-gradient(180deg, rgba(56,189,248,.08), var(--surface) 40%);">
+        <h3>MiPOS — Negocio</h3>
+        <div class="price-tag">25 USD/mes</div>
+        <ul>
+          <li><strong>2 POS, 1 local</strong></li>
+          <li><strong>Crédito formal</strong></li>
+          <li><strong>Cadena de custodia</strong></li>
+          <li><strong>Caja como cuenta corriente</strong></li>
+          <li><strong>Conteo físico</strong></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROADMAP -->
+  <section>
+    <h2>Estado actual y roadmap</h2>
+    <p class="lead">Transparencia total: esto es lo que ya está implementado y lo que viene después.</p>
+    <div class="roadmap">
+      <div class="roadmap-item">
+        <span class="status done">Implementado</span>
+        <div>
+          <h4>Núcleo, auth JWT con roles, catálogo, almacén, POS, caja, cierre de turno</h4>
+          <p>FastAPI async, SQLAlchemy 2.0 async, Pydantic v2, Alembic, Docker, CI/CD. Auth con refresh tokens y revocación. Roles admin/almacén/cajero.</p>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <span class="status done">Implementado</span>
+        <div>
+          <h4>Crédito formal, cuentas por cobrar, pagos parciales, cierre con incidencia</h4>
+          <p>Autorización de crédito, abonos, límite de crédito, bloqueo por mora, reporte de morosos. Cierre con sobrante/faltante registrado.</p>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <span class="status done">Implementado</span>
+        <div>
+          <h4>Dashboard y reportes en tiempo real</h4>
+          <p>Ventas por día/semana/mes, top productos, rentabilidad, ventas por cajero, ventas por local, deuda por cliente.</p>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <span class="status soon">Roadmap</span>
+        <div>
+          <h4>App local offline con sincronización</h4>
+          <p>POS local que sigue vendiendo sin internet, con sincronización cuando vuelve la conexión. Conteo físico como respaldo si no se registró la venta.</p>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <span class="status soon">Roadmap</span>
+        <div>
+          <h4>Transferencias entre locales y proveedores</h4>
+          <p>Transferencias almacén → local con confirmación, compras a proveedores con cuenta corriente.</p>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <span class="status soon">Roadmap</span>
+        <div>
+          <h4>Import/Export Excel/CSV y conduce imprimible</h4>
+          <p>Carga de catálogo desde CSV, exportación de reportes, conduce PDF para transferencias.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="final-cta">
+    <h2>¿Quieres saber cuánto le cuesta a tu negocio no tener esto?</h2>
+    <p>Te hago un diagnóstico gratuito de 15 minutos. Vemos cuánto pierdes por descuadres, crédito sin control, y falta de visibilidad. Y te digo si MiPOS te conviene.</p>
+    <a href="https://wa.me/53XXXXXXXXX?text=Hola%2C%20quiero%20un%20diagn%C3%B3stico%20de%20mi%20negocio%20con%20MiPOS" target="_blank" rel="noopener">
+      Escríbeme por WhatsApp →
+    </a>
+  </section>
+
+  <p class="footer-note">
+    MiPOS — Hecho en Cuba 🇨🇺 · Valor de negocio estimado · Precios en USD, pago en CUP al cambio del día
+  </p>
+
+</div>
+</body>
+</html>

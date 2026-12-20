@@ -34,7 +34,9 @@ async def panel_page():
 async def usuarios_page():
     return FileResponse("templates/usuarios.html")
 
-
+@router.get("/prices", include_in_schema=False)
+def page_clientes():
+    return FileResponse("templates/prices.html")
 
 @router.get("/pos/clientes", include_in_schema=False)
 def page_clientes():

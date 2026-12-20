@@ -39,49 +39,6 @@ def read_categories(
     categories = db.query(Category).offset(skip).limit(limit).all()
     return categories
 
-@router.get("/{category_id}", response_model=CategorySchema)
-def read_category(
-    category_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_admin_user)
-):
-    category = db.query(Category).filter(Category.id == category_id).first()
-    if not category:
-        raise HTTPException(status_code=404, detail="Category not found")
-    return category
-
-@router.put("/{category_id}", response_model=CategorySchema)
-def update_category(
-    category_id: int,
-    category_update: CategoryUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_admin_user)
-):
-    category = db.query(Category).filter(Category.id == category_id).first()
-    if not category:
-        raise HTTPException(status_code=404, detail="Category not found")
-    update_data = category_update.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(category, field, value)
-    db.commit()
-    db.refresh(category)
-    return category
-
-@router.delete("/{category_id}")
-def delete_category(
-    category_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_admin_user)
-):
-    category = db.query(Category).filter(Category.id == category_id).first()
-    if not category:
-        raise HTTPException(status_code=404, detail="Category not found")
-    # Verificar si hay productos asociados
-    if category.products:
-        raise HTTPException(status_code=400, detail="Cannot delete category with associated products")
-    db.delete(category)
-    db.commit()
-    return {"detail": "Category deleted"}
 
 import csv
 import io
@@ -156,6 +113,58 @@ def import_categories_csv(
         "errors": errors,
         "message": f"Importación completada: {created} creadas, {updated} actualizadas"
     }
+
+
+
+
+
+
+
+
+@router.get("/{category_id}", response_model=CategorySchema)
+def read_category(
+    category_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_user)
+):
+    category = db.query(Category).filter(Category.id == category_id).first()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    return category
+
+@router.put("/{category_id}", response_model=CategorySchema)
+def update_category(
+    category_id: int,
+    category_update: CategoryUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_user)
+):
+    category = db.query(Category).filter(Category.id == category_id).first()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    update_data = category_update.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(category, field, value)
+    db.commit()
+    db.refresh(category)
+    return category
+
+@router.delete("/{category_id}")
+def delete_category(
+    category_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_user)
+):
+    category = db.query(Category).filter(Category.id == category_id).first()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    # Verificar si hay productos asociados
+    if category.products:
+        raise HTTPException(status_code=400, detail="Cannot delete category with associated products")
+    db.delete(category)
+    db.commit()
+    return {"detail": "Category deleted"}
+
 
 
 
