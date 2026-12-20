@@ -5,7 +5,7 @@ from datetime import datetime
 from models.inventory_models import Supplier
 from .enums import DocumentType, PurchaseOrderStatus
 from pydantic import PlainSerializer
-from typing import Annotated
+from typing import Annotated,Literal
 from enum import Enum
 
 DecimalFloat = Annotated[Decimal, PlainSerializer(lambda v: float(v), return_type=float)]
@@ -116,7 +116,7 @@ class POSLocationUpdate(BaseModel):
     
     name: Optional[str] = None
     address: Optional[str] = None
-    pos_type: Optional[str] = None
+    pos_type: Optional[Literal["products", "services", "both"]] = None
     is_active: Optional[bool] = None
 
 

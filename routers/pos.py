@@ -5,11 +5,11 @@ from database.database import get_db
 from models.user_models import User, UserRole
 from models.inventory_models import POSLocation, POSStock, Product
 from models.cash_models import Sale, SaleItem, CashRegister
-from schemas.inventory_schemas import POSLocationCreate, POSLocation as POSLocationSchema, POSStockWithProduct
+from schemas.inventory_schemas import POSLocationCreate, POSLocation as POSLocationSchema, POSStockWithProduct,POSLocationUpdate
 from schemas.cash_schemas import SaleCreate, SaleItemBase, SaleWithDetails, SaleItemCreate,SaleResponse,ClientBase
 from decimal import Decimal
 from models.cash_models import Sale, SaleItem, Client
-from routers.auth import get_current_user
+from routers.auth import get_current_user, require_admin
 from datetime import datetime, time
 from schemas.cash_schemas import (
     SaleCreate,
@@ -895,19 +895,18 @@ def get_cash_summary(
 @router.put("/locations/{pos_id}", response_model=POSLocationSchema)
 def update_pos_location(
     pos_id: int,
-    location: POSLocationCreate,
+    location: POSLocationUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_admin),
 ):
-    if current_user.role != UserRole.ADMIN:
-        raise HTTPException(status_code=403, detail="Not enough permissions")
-
     pos = db.query(POSLocation).filter(POSLocation.id == pos_id).first()
     if not pos:
         raise HTTPException(status_code=404, detail="POS location not found")
 
-    pos.name = location.name
-    pos.address = location.address
+    data = location.model_dump(exclude_unset=True)
+    for field, value in data.items():
+        setattr(pos, field, value)
+
     db.commit()
     db.refresh(pos)
     return pos
