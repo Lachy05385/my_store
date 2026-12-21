@@ -133,17 +133,117 @@ async def create_product(
     return db_product
 
 
+#Export productos a csv 
+import csv
+import io
+from fastapi import UploadFile, File
+from fastapi.responses import StreamingResponse
 
-#querys 
-'''def get_tenant_id(current_user: User) -> int:
-    """Hoy siempre 1. Mañana: current_user.tenant_id"""
-    return 1  # o current_user.tenant_id si ya lo tenés
+# ==================== IMPORTAR / EXPORTAR PRODUCTOS ====================
 
-@router.get("/products")
-def read_products(..., tenant_id: int = Depends(get_tenant_id)):
-    return db.query(Product).filter(Product.tenant_id == tenant_id).all()
+from decimal import Decimal
 
-'''
+
+@router.get("/products/export")
+def export_products_csv(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_warehouse_user),
+):
+    """Exporta todos los productos a un archivo CSV."""
+    products = db.query(Product).all()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "sku", "name", "description", "price", "cost",
+        "min_stock", "category_id", "has_inventory"
+    ])
+
+    for p in products:
+        writer.writerow([
+            p.sku,
+            p.name,
+            p.description or "",
+            float(p.price) if p.price is not None else "",
+            float(p.cost) if p.cost is not None else "",
+            float(p.min_stock) if p.min_stock is not None else 0,
+            p.category_id or "",
+            "true" if p.has_inventory else "false",
+        ])
+
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=productos.csv"}
+    )
+
+
+
+
+
+@router.post("/products/import")
+def import_products_csv(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_warehouse_user),
+):
+    """Importa productos desde un archivo CSV."""
+    if not file.filename.endswith(".csv"):
+        raise HTTPException(400, "El archivo debe ser CSV")
+
+    content = file.file.read().decode("utf-8")
+    reader = csv.DictReader(io.StringIO(content))
+
+    created = 0
+    updated = 0
+    errors = []
+
+    for row_num, row in enumerate(reader, start=2):
+        try:
+            sku = row["sku"].strip()
+            if not sku:
+                errors.append(f"Fila {row_num}: SKU vacío")
+                continue
+
+            # Verificar si ya existe
+            product = db.query(Product).filter(Product.sku == sku).first()
+            if product:
+                # Actualizar
+                product.name = row.get("name", product.name)
+                product.description = row.get("description", product.description)
+                product.price = float(row["price"]) if row.get("price") else product.price
+                product.cost = float(row["cost"]) if row.get("cost") else product.cost
+                product.min_stock = int(row["min_stock"]) if row.get("min_stock") else product.min_stock
+                product.category_id = int(row["category_id"]) if row.get("category_id") else product.category_id
+                product.has_inventory = row.get("has_inventory", "true").lower() == "true"
+                updated += 1
+            else:
+                # Crear
+                product = Product(
+                    sku=sku,
+                    name=row["name"].strip(),
+                    description=row.get("description", "").strip() or None,
+                    price=float(row["price"]) if row.get("price") else float("0"),
+                    cost=float(row["cost"]) if row.get("cost") else None,
+                    min_stock=float(row["min_stock"]) if row.get("min_stock") else float("0"),
+                    category_id=int(row["category_id"]) if row.get("category_id") else None,
+                    has_inventory=row.get("has_inventory", "true").lower() == "true",
+                )
+                db.add(product)
+                created += 1
+        except Exception as e:
+            errors.append(f"Fila {row_num}: {str(e)}")
+
+    db.commit()
+    return {
+        "created": created,
+        "updated": updated,
+        "errors": errors,
+        "message": f"Importación completada: {created} creados, {updated} actualizados"
+    }
+
+
 
 
 def _to_transfer_response(transfer: Transfer) -> dict:
@@ -509,8 +609,17 @@ async def update_product(
     db.commit()
     db.refresh(product)
     return product
+
+
+
+
+
+
+
+
+
+
     
-from sqlalchemy.orm import joinedload
 
 @router.get("/stock", response_model=List[WarehouseStockWithProduct])
 def read_warehouse_stock(
@@ -1597,111 +1706,3 @@ def cancel_transfer(
 
 
 
-import csv
-import io
-from fastapi import UploadFile, File
-from fastapi.responses import StreamingResponse
-
-# ==================== IMPORTAR / EXPORTAR PRODUCTOS ====================
-
-from decimal import Decimal
-
-
-@router.get("/products/export")
-def export_products_csv(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_warehouse_user),
-):
-    """Exporta todos los productos a un archivo CSV."""
-    products = db.query(Product).all()
-
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "sku", "name", "description", "price", "cost",
-        "min_stock", "category_id", "has_inventory"
-    ])
-
-    for p in products:
-        writer.writerow([
-            p.sku,
-            p.name,
-            p.description or "",
-            float(p.price) if p.price is not None else "",
-            float(p.cost) if p.cost is not None else "",
-            float(p.min_stock) if p.min_stock is not None else 0,
-            p.category_id or "",
-            "true" if p.has_inventory else "false",
-        ])
-
-    output.seek(0)
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=productos.csv"}
-    )
-
-
-
-
-
-@router.post("/products/import")
-def import_products_csv(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_warehouse_user),
-):
-    """Importa productos desde un archivo CSV."""
-    if not file.filename.endswith(".csv"):
-        raise HTTPException(400, "El archivo debe ser CSV")
-
-    content = file.file.read().decode("utf-8")
-    reader = csv.DictReader(io.StringIO(content))
-
-    created = 0
-    updated = 0
-    errors = []
-
-    for row_num, row in enumerate(reader, start=2):
-        try:
-            sku = row["sku"].strip()
-            if not sku:
-                errors.append(f"Fila {row_num}: SKU vacío")
-                continue
-
-            # Verificar si ya existe
-            product = db.query(Product).filter(Product.sku == sku).first()
-            if product:
-                # Actualizar
-                product.name = row.get("name", product.name)
-                product.description = row.get("description", product.description)
-                product.price = float(row["price"]) if row.get("price") else product.price
-                product.cost = float(row["cost"]) if row.get("cost") else product.cost
-                product.min_stock = int(row["min_stock"]) if row.get("min_stock") else product.min_stock
-                product.category_id = int(row["category_id"]) if row.get("category_id") else product.category_id
-                product.has_inventory = row.get("has_inventory", "true").lower() == "true"
-                updated += 1
-            else:
-                # Crear
-                product = Product(
-                    sku=sku,
-                    name=row["name"].strip(),
-                    description=row.get("description", "").strip() or None,
-                    price=float(row["price"]) if row.get("price") else float("0"),
-                    cost=float(row["cost"]) if row.get("cost") else None,
-                    min_stock=float(row["min_stock"]) if row.get("min_stock") else float("0"),
-                    category_id=int(row["category_id"]) if row.get("category_id") else None,
-                    has_inventory=row.get("has_inventory", "true").lower() == "true",
-                )
-                db.add(product)
-                created += 1
-        except Exception as e:
-            errors.append(f"Fila {row_num}: {str(e)}")
-
-    db.commit()
-    return {
-        "created": created,
-        "updated": updated,
-        "errors": errors,
-        "message": f"Importación completada: {created} creados, {updated} actualizados"
-    }
