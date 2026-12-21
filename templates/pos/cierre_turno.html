@@ -20,6 +20,23 @@
         .resumen-item .value.danger { color: var(--danger); }
         .alerta { background: #fef3c7; border-left: 4px solid var(--warning); padding: 15px; border-radius: 8px; margin-bottom: 20px; }
         .alerta p { margin: 0; color: #92400e; }
+
+        /* ✅ Nueva alerta de inmutabilidad */
+        .alerta-inmutable {
+            background: #fef2f2;
+            border-left: 4px solid #dc2626;
+            padding: 15px 18px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .alerta-inmutable p {
+            margin: 0;
+            color: #991b1b;
+            font-size: .9rem;
+            line-height: 1.5;
+        }
+        .alerta-inmutable strong { font-weight: 800; }
+
         .btn { padding: 12px 24px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: .95em; display: inline-flex; align-items: center; gap: 8px; }
         .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
         .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102,126,234,.4); }
@@ -39,40 +56,43 @@
         .difference-box.negative { background: #fed7d7; color: #742a2a; }
         .difference-box.zero { background: #c6f6d5; color: #22543d; }
 
-        /* Desglose */
+        /* ✅ Desglose en 4 columnas (antes auto-fill) */
         .desglose-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            grid-template-columns: repeat(4, 1fr);
             gap: 10px;
             margin-bottom: 15px;
         }
         .desglose-item {
             display: flex;
-            align-items: center;
-            gap: 8px;
+            flex-direction: column;
+            gap: 4px;
             background: var(--gray-100);
-            padding: 8px 12px;
+            padding: 8px 10px;
             border-radius: 8px;
+            min-width: 0; /* permite encogerse */
         }
         .desglose-item label {
-            font-weight: 600;
-            font-size: .85rem;
-            min-width: 70px;
+            font-weight: 700;
+            font-size: .8rem;
+            color: var(--gray-700);
+            text-align: center;
         }
         .desglose-item input {
-            width: 70px;
+            width: 100%;
             padding: 6px;
             border: 1px solid var(--gray-200);
             border-radius: 4px;
             font-size: .9rem;
-            text-align: right;
+            text-align: center;
+            box-sizing: border-box;
         }
         .desglose-item .subtotal {
             font-weight: 700;
-            font-size: .85rem;
-            color: var(--gray-700);
-            min-width: 80px;
-            text-align: right;
+            font-size: .78rem;
+            color: var(--gray-600);
+            text-align: center;
+            min-height: 1em;
         }
         .desglose-total {
             text-align: right;
@@ -91,6 +111,10 @@
         .spinner { border: 3px solid var(--gray-200); border-top: 3px solid var(--primary); border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
         @keyframes spin { to { transform: rotate(360deg); } }
 
+        /* ✅ Responsive: 2 columnas en tablet, 1 en móvil */
+        @media (max-width: 768px) {
+            .desglose-grid { grid-template-columns: repeat(2, 1fr); }
+        }
         @media (max-width: 600px) {
             .resumen-grid { grid-template-columns: 1fr; }
             .desglose-grid { grid-template-columns: 1fr; }
@@ -115,6 +139,11 @@
                     </div>
 
                     <div id="contenido" style="display:none;">
+                        <!-- ✅ Alerta de inmutabilidad (siempre visible) -->
+                        <div class="alerta-inmutable">
+                            <p>🔒 <strong>Importante:</strong> Una vez registrado el cierre de turno, <strong>no se podrá modificar</strong>. El cierre queda como un registro inmutable de auditoría. Verifica bien los montos antes de confirmar.</p>
+                        </div>
+
                         <!-- Alerta de transferencias pendientes -->
                         <div id="alertaPendientes" class="alerta" style="display:none;">
                             <p>⚠️ Tienes <strong id="pendingCount">0</strong> transferencias pendientes de recibir. Debes recibirlas antes de cerrar el turno.</p>
@@ -123,14 +152,14 @@
 
                         <!-- Resumen de caja -->
                         <div class="card">
-                            <h2 style="margin-bottom: 20px; font-size: 1.1em;">📊 Resumen del día</h2>
+                            <h2 style="margin-bottom: 20px; font-size: 1.1em;">📊 Resumen del turno</h2>
                             <div class="resumen-grid">
                                 <div class="resumen-item">
                                     <div class="label">Efectivo esperado en caja</div>
                                     <div class="value" id="efectivoEsperado">$0.00</div>
                                 </div>
                                 <div class="resumen-item">
-                                    <div class="label">Ventas del día (total)</div>
+                                    <div class="label">Ventas del turno (total)</div>
                                     <div class="value" id="ventasTotal">$0.00</div>
                                 </div>
                                 <div class="resumen-item">
@@ -140,6 +169,10 @@
                                 <div class="resumen-item">
                                     <div class="label">Ventas por transferencia</div>
                                     <div class="value" id="ventasTransferencia">$0.00</div>
+                                </div>
+                                <div class="resumen-item">
+                                    <div class="label">Ventas a crédito (fiado)</div>
+                                    <div class="value warning" id="ventasCredito">$0.00</div>
                                 </div>
                                 <div class="resumen-item">
                                     <div class="label">N° de ventas</div>
@@ -167,7 +200,7 @@
                             <div id="differenceBox" class="difference-box" style="display:none;"></div>
                             <div class="form-group">
                                 <label>Notas (opcional)</label>
-                                <textarea id="notasInput" rows="2" placeholder="Observaciones..."></textarea>
+                                <textarea id="notasInput" rows="2" placeholder="Observaciones (ej. motivo del faltante/sobrante)..."></textarea>
                             </div>
                             <div style="display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap;">
                                 <button class="btn btn-secondary" onclick="window.location.href='/pos/caja'">Cancelar</button>
@@ -229,6 +262,7 @@
                 document.getElementById('ventasTotal').textContent = `$${data.sales_today.total.toFixed(2)}`;
                 document.getElementById('ventasEfectivo').textContent = `$${data.sales_today.cash.toFixed(2)}`;
                 document.getElementById('ventasTransferencia').textContent = `$${data.sales_today.transfer.toFixed(2)}`;
+                document.getElementById('ventasCredito').textContent = `$${(data.sales_today.credit || 0).toFixed(2)}`;
                 document.getElementById('ventasCount').textContent = data.sales_today.count;
 
                 // Precargar el efectivo contado con el esperado
@@ -310,10 +344,10 @@
                 box.textContent = '✅ El efectivo coincide con lo esperado';
             } else if (diferencia > 0) {
                 box.className = 'difference-box positive';
-                box.textContent = `Sobrante: $${diferencia.toFixed(2)}`;
+                box.textContent = `Sobrante: $${diferencia.toFixed(2)} — se registrará en el cierre`;
             } else {
                 box.className = 'difference-box negative';
-                box.textContent = `Faltante: $${Math.abs(diferencia).toFixed(2)}`;
+                box.textContent = `Faltante: $${Math.abs(diferencia).toFixed(2)} — se registrará en el cierre`;
             }
 
             // Si hay transferencias pendientes, el botón sigue deshabilitado
@@ -388,8 +422,23 @@
             if (!resumen) return;
             const contado = parseFloat(document.getElementById('contadoInput').value) || 0;
             const notas = document.getElementById('notasInput').value.trim();
+            const esperado = resumen.current_balance;
+            const diferencia = contado - esperado;
 
-            if (!confirm('¿Estás seguro de cerrar el turno? Esta acción no se puede deshacer.')) return;
+            // ✅ Mensaje de confirmación con advertencia de inmutabilidad
+            let mensaje = '🔒 ¿Estás seguro de cerrar el turno?\n\n' +
+                'Esta acción es DEFINITIVA: el cierre no se podrá modificar una vez registrado.\n\n';
+            if (Math.abs(diferencia) < 0.01) {
+                mensaje += 'El efectivo coincide con lo esperado.';
+            } else if (diferencia > 0) {
+                mensaje += `⚠️ Hay un SOBRANTE de $${diferencia.toFixed(2)} que quedará registrado.\n`;
+                mensaje += '¿Deseas continuar?';
+            } else {
+                mensaje += `⚠️ Hay un FALTANTE de $${Math.abs(diferencia).toFixed(2)} que quedará registrado.\n`;
+                mensaje += '¿Deseas continuar?';
+            }
+
+            if (!confirm(mensaje)) return;
 
             const btn = document.getElementById('btnCerrar');
             btn.disabled = true;
@@ -409,8 +458,6 @@
                 btn.textContent = 'Cerrar turno';
             }
         }
-
-        
     </script>
 </body>
 </html>

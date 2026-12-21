@@ -581,6 +581,12 @@ def close_turn(
         "message": "Turno cerrado correctamente. Se generó una solicitud de retiro por el saldo total."
     }
     '''
+import json
+from datetime import datetime, time
+from decimal import Decimal
+from sqlalchemy.orm import joinedload
+from sqlalchemy import func
+
 @router.post("/register/{pos_id}/close")
 def close_turn(
     pos_id: int,
@@ -588,12 +594,13 @@ def close_turn(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # 1. Permisos
     if current_user.role != UserRole.CASHIER:
         raise HTTPException(403, "Solo el cajero puede cerrar su turno")
     if current_user.pos_location_id != pos_id:
         raise HTTPException(403, "No tienes acceso a este POS")
 
-    # Verificar transferencias pendientes
+    # 2. Verificar pendientes
     pending_transfers = db.query(TransferToPOS).filter(
         TransferToPOS.pos_location_id == pos_id,
         TransferToPOS.status == "pending"
@@ -601,7 +608,6 @@ def close_turn(
     if pending_transfers > 0:
         raise HTTPException(400, f"Hay {pending_transfers} transferencias pendientes de recibir")
 
-    # Verificar retiros pendientes
     pending_withdrawals = db.query(CashWithdrawalRequest).filter(
         CashWithdrawalRequest.pos_location_id == pos_id,
         CashWithdrawalRequest.status == "pending"
@@ -613,39 +619,27 @@ def close_turn(
     if not register:
         raise HTTPException(404, "Caja registradora no encontrada")
 
-    counted = float(data.get("counted_cash", 0))
-    expected = float(register.current_balance)
-    difference = round(counted - expected, 2)
+    # 3. Calcular diferencia (se ACEPTA cualquier valor, no se rechaza)
+    counted = round(float(data.get("counted_cash", 0)), 2)
+    expected = round(float(register.current_balance), 2)
+    difference = round(counted - expected, 2)  # + sobrante, - faltante
 
-    if abs(difference) > 0.01:
-        raise HTTPException(
-            400,
-            f"El efectivo contado (${counted:.2f}) no coincide con el esperado (${expected:.2f}). "
-            f"Diferencia: ${difference:.2f}."
-        )
-
-    # ========== LÓGICA DE TURNO: ventas desde el último cierre ==========
-    from datetime import datetime, time
+    # 4. Determinar rango del turno
     now = datetime.utcnow()
-
-    # Buscar el último cierre de este POS
     last_closure = (
         db.query(CashClosure)
         .filter(CashClosure.pos_location_id == pos_id)
         .order_by(CashClosure.closure_date.desc())
         .first()
     )
-
     if last_closure:
         turn_start = last_closure.closure_date
     else:
-        # No hay cierres previos → inicio del día
         today = datetime.today().date()
         turn_start = datetime.combine(today, time.min)
-
     turn_end = now
 
-    # Ventas del turno (solo las de este cierre)
+    # 5. Ventas del turno
     sales_turn = db.query(Sale).options(
         joinedload(Sale.sale_items).joinedload(SaleItem.product)
     ).filter(
@@ -654,11 +648,13 @@ def close_turn(
         Sale.sale_date <= turn_end,
     ).all()
 
-    total_sales = sum(float(s.total_amount) for s in sales_turn)
-    cash_sales = sum(float(s.cash_amount) for s in sales_turn)
-    transfer_sales = sum(float(s.transfer_amount) for s in sales_turn)
+    total_sales = round(sum(float(s.total_amount) for s in sales_turn), 2)
+    cash_sales = round(sum(float(s.cash_amount) for s in sales_turn), 2)
+    transfer_sales = round(sum(float(s.transfer_amount) for s in sales_turn), 2)
+    # Crédito otorgado = total - cash - transfer (derivado, robusto)
+    credit_sales = round(total_sales - cash_sales - transfer_sales, 2)
 
-    # Desglose por producto (solo del turno)
+    # 6. Desglose por producto
     product_breakdown = {}
     for sale in sales_turn:
         for item in sale.sale_items:
@@ -672,71 +668,159 @@ def close_turn(
                     "total": 0.0,
                 }
             product_breakdown[pid]["quantity"] += float(item.quantity)
-            product_breakdown[pid]["total"] += float(item.subtotal)
+            product_breakdown[pid]["total"] = round(
+                product_breakdown[pid]["total"] + float(item.subtotal), 2
+            )
 
-    # Retiros del turno (aprobados/completados en este rango)
+    # 7. Retiros del turno
     withdrawals_turn = db.query(CashWithdrawalRequest).filter(
         CashWithdrawalRequest.pos_location_id == pos_id,
         CashWithdrawalRequest.status.in_(["approved", "completed"]),
         CashWithdrawalRequest.authorized_date >= turn_start,
         CashWithdrawalRequest.authorized_date <= turn_end,
     ).all()
-    total_withdrawals = sum(float(w.amount) for w in withdrawals_turn)
+    total_withdrawals = round(sum(float(w.amount) for w in withdrawals_turn), 2)
 
-    # Crear solicitud de retiro automática por el saldo total
+    # 8. Detalle de ventas a crédito (para el snapshot)
+    credit_breakdown = []
+    for s in sales_turn:
+        credito = round(float(s.total_amount) - float(s.cash_amount) - float(s.transfer_amount), 2)
+        if credito > 0.009:
+            client_name = "Cliente"
+            if s.client_id:
+                client = db.query(Client).filter(Client.id == s.client_id).first()
+                if client:
+                    client_name = client.name
+            credit_breakdown.append({
+                "sale_id": s.id,
+                "client_id": s.client_id,
+                "client_name": client_name,
+                "total": float(s.total_amount),
+                "cash": float(s.cash_amount),
+                "transfer": float(s.transfer_amount),
+                "credit": credito,
+            })
+
+    # 9. Crear solicitud de retiro automática por el efectivo contado (lo que realmente hay)
+    #    Ojo: si hay faltante, se retira lo contado; si hay sobrante, también lo contado.
+    #    El expected queda registrado en el cierre para auditoría.
     withdrawal_request_id = None
-    if expected > 0:
+    if counted > 0:
         request = CashWithdrawalRequest(
             pos_location_id=pos_id,
             cashier_id=current_user.id,
-            amount=expected,
+            amount=Decimal(str(counted)),
             reason="Cierre de turno - Retiro automático",
             status=WithdrawalStatus.APPROVED,
             authorizer_id=current_user.id,
-            authorized_date=datetime.utcnow(),
+            authorized_date=now,
         )
         db.add(request)
         db.flush()
         withdrawal_request_id = request.id
 
-    # Guardar el cierre
+    # 10. Armar snapshot inmutable (todo lo que pasó en el turno)
+    snapshot_data = {
+        "pos_id": pos_id,
+        "pos_name": register.pos_location.name if register.pos_location else "—",
+        "cashier_id": current_user.id,
+        "cashier_name": current_user.full_name,
+        "turn_start": turn_start.isoformat(),
+        "turn_end": turn_end.isoformat(),
+        "closed_at": now.isoformat(),
+        "cash": {
+            "expected": expected,
+            "counted": counted,
+            "difference": difference,
+            "difference_type": (
+                "exacto" if abs(difference) < 0.01
+                else "sobrante" if difference > 0
+                else "faltante"
+            ),
+        },
+        "sales": {
+            "total": total_sales,
+            "cash": cash_sales,
+            "transfer": transfer_sales,
+            "credit": credit_sales,
+            "count": len(sales_turn),
+            "cuadre_ok": abs((cash_sales + transfer_sales + credit_sales) - total_sales) < 0.01,
+        },
+        "withdrawals": {
+            "total": total_withdrawals,
+            "count": len(withdrawals_turn),
+        },
+        "credit_breakdown": credit_breakdown,
+        "product_breakdown": list(product_breakdown.values()),
+        "sales_detail": [
+            {
+                "id": s.id,
+                "sale_date": s.sale_date.isoformat(),
+                "total": float(s.total_amount),
+                "cash": float(s.cash_amount),
+                "transfer": float(s.transfer_amount),
+                "change": float(s.change_given),
+                "sale_type": s.sale_type,
+                "client_id": s.client_id,
+                "balance": float(s.balance) if s.balance else 0,
+            }
+            for s in sales_turn
+        ],
+        "notes": data.get("notes"),
+    }
+
+    # 11. Guardar cierre
     closure = CashClosure(
         pos_location_id=pos_id,
         cashier_id=current_user.id,
         closure_date=now,
-        expected_cash=expected,
-        counted_cash=counted,
-        difference=difference,
-        total_sales=total_sales,
-        cash_sales=cash_sales,
-        transfer_sales=transfer_sales,
-        total_withdrawals=total_withdrawals,
+        expected_cash=Decimal(str(expected)),
+        counted_cash=Decimal(str(counted)),
+        difference=Decimal(str(difference)),
+        total_sales=Decimal(str(total_sales)),
+        cash_sales=Decimal(str(cash_sales)),
+        transfer_sales=Decimal(str(transfer_sales)),
+        credit_sales=Decimal(str(credit_sales)),
+        total_withdrawals=Decimal(str(total_withdrawals)),
         notes=data.get("notes"),
         withdrawal_request_id=withdrawal_request_id,
+        snapshot=json.dumps(snapshot_data, ensure_ascii=False),  # ✅ inmutable
     )
     db.add(closure)
 
-    # Cerrar turno: saldo a 0
-    register.current_balance = 0.0
+    # 12. Saldo a 0
+    register.current_balance = Decimal("0.00")
 
     db.commit()
     db.refresh(closure)
 
+    # 13. Respuesta
+    if abs(difference) < 0.01:
+        msg = "Turno cerrado correctamente. El efectivo coincide."
+    elif difference > 0:
+        msg = f"Turno cerrado con SOBRANTE de ${difference:.2f}."
+    else:
+        msg = f"Turno cerrado con FALTANTE de ${abs(difference):.2f}."
+
     return {
         "id": closure.id,
         "pos_id": pos_id,
-        "pos_name": register.pos_location.name if register.pos_location else "—",
+        "pos_name": snapshot_data["pos_name"],
         "expected": expected,
         "counted": counted,
         "difference": difference,
+        "difference_type": snapshot_data["cash"]["difference_type"],
         "total_sales": total_sales,
+        "cash_sales": cash_sales,
+        "transfer_sales": transfer_sales,
+        "credit_sales": credit_sales,
+        "sales_count": len(sales_turn),
         "total_withdrawals": total_withdrawals,
         "withdrawal_created": withdrawal_request_id is not None,
-        "withdrawal_amount": expected if withdrawal_request_id else 0,
+        "withdrawal_amount": counted if withdrawal_request_id else 0,
         "turn_start": turn_start.isoformat(),
         "turn_end": turn_end.isoformat(),
-        "sales_count": len(sales_turn),
-        "message": "Turno cerrado correctamente. Se generó una solicitud de retiro por el saldo total."
+        "message": msg,
     }
     
     

@@ -172,6 +172,10 @@ class CashClosure(Base):
     total_withdrawals = Column(Numeric(12, 2), nullable=False)
     notes = Column(Text, nullable=True)
     withdrawal_request_id = Column(Integer, ForeignKey("cash_withdrawal_requests.id"), nullable=True)
+    credit_sales = Column(Numeric(10, 2), nullable=False, default=0, server_default="0")
+    snapshot = Column(Text, nullable=True)  # JSON string con el detalle inmutable
+    
+    
 
     pos_location = relationship("POSLocation")
     cashier = relationship("User")
