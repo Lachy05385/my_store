@@ -1107,56 +1107,6 @@ def read_pending_transfers(
 
 
 
-'''@router.get("/transfers/pending", response_model=List[TransferResponse])
-def read_pending_transfers(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    pending_only: bool = Query(False, description="Si es True, solo pendientes"),
-):
-    """
-    Devuelve las transferencias del POS del cajero autenticado.
-    - Si pending_only=True, solo las pendientes.
-    - Si pending_only=False, todas (pendientes, recibidas, canceladas).
-    """
-    print("\n" + "="*60)
-    print("🔍 read_pending_transfers")
-    print(f"👤 Usuario: {current_user.username} | Rol: {current_user.role} | POS ID: {current_user.pos_location_id}")
-    print(f"📌 pending_only: {pending_only}")
-
-    if current_user.role == UserRole.CASHIER:
-        if not current_user.pos_location_id:
-            print("⚠️  Cajero sin POS asignado. Devolviendo []")
-            return []
-        query = db.query(Transfer).options(
-            joinedload(Transfer.items).joinedload(TransferItem.product),
-            joinedload(Transfer.pos_location),
-            joinedload(Transfer.sent_by),
-            joinedload(Transfer.received_by),
-            joinedload(Transfer.cancelled_by),
-        ).filter(Transfer.pos_location_id == current_user.pos_location_id)
-    else:
-        # Admin/warehouse: sin filtro de POS (ven todo)
-        query = db.query(Transfer).options(
-            joinedload(Transfer.items).joinedload(TransferItem.product),
-            joinedload(Transfer.pos_location),
-            joinedload(Transfer.sent_by),
-            joinedload(Transfer.received_by),
-            joinedload(Transfer.cancelled_by),
-        )
-
-    if pending_only:
-        query = query.filter(Transfer.status == TransferStatus.PENDING.value)
-
-    transfers = query.order_by(Transfer.sent_at.desc()).all()
-    print(f"📦 Transferencias encontradas: {len(transfers)}")
-
-    for t in transfers:
-        print(f"  📄 {t.transfer_number} | Estado: {t.status} | POS: {t.pos_location_id} | Items: {len(t.items)}")
-
-    response = [_to_transfer_response(t) for t in transfers]
-    print(f"✅ Respuesta generada: {len(response)} transferencias")
-    print("="*60 + "\n")
-    return response'''
 
 
 #  ====== Endpoint  transfer to pos =====================
