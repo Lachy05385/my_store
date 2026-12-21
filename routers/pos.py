@@ -412,7 +412,8 @@ def create_sale(
     )'''
 
 
-# venta a credito 
+# venta a credito
+# venta a credito
 @router.post("/{pos_id}/sale", response_model=SaleResponse)
 def create_sale(
     pos_id: int,
@@ -503,17 +504,24 @@ def create_sale(
         change = (total_paid - total).quantize(Decimal("0.01"))
         balance = Decimal("0.00")
 
+    # 6.1 Efectivo NETO que realmente entra a la caja
+    #     = lo recibido - el vuelto entregado.
+    #     En crédito, change siempre es 0 → cash_neto = lo que el cliente pagó en efectivo
+    #     (o 0 si no pagó nada). En contado, cash_neto = total - transfer.
+    cash_neto = (cash - change).quantize(Decimal("0.01"))
+
     # 7. Crear la venta
     db_sale = Sale(
         pos_location_id=pos_id,
         cashier_id=current_user.id,
         total_amount=total,
-        cash_amount=cash,
+        cash_amount=cash_neto,      # ✅ efectivo real que quedó en caja
         transfer_amount=transfer,
-        change_given=change,
+        change_given=change,        # se guarda el vuelto para el vale impreso
         sale_type=sale.sale_type,
         notes=sale.notes,
         client_id=sale.client_id if is_credit else None,
+        balance=balance,
     )
     db.add(db_sale)
     db.flush()
@@ -548,13 +556,13 @@ def create_sale(
             "product_name": item_data["product_name"],
         })
 
-    # 9. Actualizar caja (solo el efectivo recibido)
+    # 9. Actualizar caja con el efectivo NETO
     cash_register = db.query(CashRegister).filter(
         CashRegister.pos_location_id == pos_id
     ).first()
     if cash_register:
         balance_actual = Decimal(str(cash_register.current_balance))
-        cash_register.current_balance = balance_actual + cash
+        cash_register.current_balance = balance_actual + cash_neto   # ✅ neto
 
     db.commit()
     db.refresh(db_sale)
@@ -578,8 +586,6 @@ def create_sale(
         client_name=client.name if client else None,
         balance=float(balance),
     )
-
-
 
 from schemas.cash_schemas import PhysicalCountClose
 from models.inventory_models import POSStock, Product
@@ -615,7 +621,7 @@ def physical_count_close(
     sales_detected = []
     total_sales_amount = 0.0
     total_items_sold = 0
-
+    
     for item in data.items:
         stock = stock_map.get(item.product_id)
         if not stock:

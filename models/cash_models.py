@@ -77,6 +77,9 @@ class Sale(Base):
 
     sale_date = Column(DateTime(timezone=True), server_default=func.now())
     client_id = Column(Integer,ForeignKey("clients.id"),nullable=True)
+    balance = Column(Numeric(10, 2), nullable=False, default=0, server_default="0")
+    
+    
     #sales = relationship("Sale", back_populates="client")
     
     # Relaciones
