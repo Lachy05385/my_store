@@ -476,16 +476,19 @@
             background: rgba(0,0,0,.3);
             z-index: 999;
             opacity: 0;
+            pointer-events: none;   /* ✅ no captura clicks cuando está oculto */
             transition: opacity 0.25s;
         }
 
         .mobile-tabs-overlay.active {
             opacity: 1;
+            pointer-events: auto;   /* ✅ captura clicks cuando está visible */
         }
 
         @media (max-width: 768px) {
             .mobile-tabs-toggle {
                 display: flex;
+                
             }
 
             .mobile-tabs-bar {
