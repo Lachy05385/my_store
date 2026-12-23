@@ -20,7 +20,8 @@ print("Cargada SECRET KEY",os.getenv("SECRET_KEY"))
 #SECRET_KEY = "tu-clave-secreta-aqui"  # En producción usa variable de entorno
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 240
+
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token")

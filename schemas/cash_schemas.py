@@ -61,7 +61,7 @@ class SaleResponse(BaseModel):
     balance: float = 0.0   # solo > 0 si es venta a crédito
     client_id: Optional[int] = None
     client_name: Optional[str] = None
-    balance: float = 0.0   # solo > 0 si es venta a crédito
+    
 
     class Config:
         from_attributes = True
